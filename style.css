@@ -1,8 +1,13 @@
-/* Echoes of Solaria — Feuille de style Pixel-Perfect 4:3 (RG 406V 960x720 -> 320x240 x3) */
+/* Echoes of Solaria — Pixel-Perfect 4:3 (RG 406V & Mobile Game Boy Layout) */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root {
+  --touch-opacity: 0.65;
 }
 
 html,
@@ -13,20 +18,35 @@ body {
   height: 100%;
   background: #000000;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   overscroll-behavior: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+#game-stage {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000000;
 }
 
 #game {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   background: #000000;
   image-rendering: -moz-crisp-edges;
@@ -34,4 +54,307 @@ body {
   image-rendering: crisp-edges;
   image-rendering: pixelated;
   -ms-interpolation-mode: nearest-neighbor;
+}
+
+/* ============================================================================
+   CONTRÔLES TACTILES GAME BOY (transparence réglable par --touch-opacity)
+   ============================================================================ */
+#touch-controls {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: var(--touch-opacity);
+  transition: opacity 0.12s linear;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+}
+
+body.touch-active #touch-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.touch-zone-left,
+.touch-zone-center,
+.touch-zone-right {
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+}
+
+/* Joystick tactile */
+#touch-joystick {
+  pointer-events: auto;
+  width: 118px;
+  height: 118px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+#touch-stick-base {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgba(28, 34, 72, 0.72), rgba(10, 13, 34, 0.88));
+  border: 2px solid rgba(226, 232, 255, 0.55);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.65), 0 3px 10px rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#touch-stick-base.active {
+  border-color: rgba(245, 216, 138, 0.85);
+}
+
+.stick-dir {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.stick-up {
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 0 5px 7px 5px;
+  border-color: transparent transparent #d8e2ff transparent;
+}
+
+.stick-down {
+  bottom: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 7px 5px 0 5px;
+  border-color: #d8e2ff transparent transparent transparent;
+}
+
+.stick-left {
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 5px 7px 5px 0;
+  border-color: transparent #d8e2ff transparent transparent;
+}
+
+.stick-right {
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 5px 0 5px 7px;
+  border-color: transparent transparent transparent #d8e2ff;
+}
+
+#touch-stick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #eef2ff, #7e89b8 70%, #444d78);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.65);
+  transform: translate(0px, 0px);
+  pointer-events: none;
+}
+
+#touch-stick-base.active #touch-stick-knob {
+  background: radial-gradient(circle at 35% 30%, #fff6d0, #e5be62 72%, #8e6b24);
+  border-color: #fff6d0;
+}
+
+/* Pilules centrales SELECT & START inclinées façon Game Boy */
+.touch-zone-center {
+  gap: 14px;
+  margin-bottom: 6px;
+}
+
+.gb-pill {
+  pointer-events: auto;
+  background: transparent;
+  border: none;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  touch-action: none;
+  transform: rotate(-22deg);
+  transition: transform 0.08s ease;
+}
+
+.gb-pill-bar {
+  width: 44px;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #626c9a, #2d345c);
+  border: 2px solid rgba(235, 240, 255, 0.72);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.65);
+}
+
+.gb-pill-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #e6ecff;
+  text-shadow: 0 1px 2px #000000;
+}
+
+.gb-pill.pressed {
+  transform: rotate(-22deg) scale(0.92);
+}
+
+.gb-pill.pressed .gb-pill-bar {
+  background: linear-gradient(180deg, #f5d88a, #b8882e);
+  border-color: #fff8dc;
+}
+
+/* Boutons B et A en diagonale Game Boy */
+.gb-ab-cluster {
+  position: relative;
+  width: 126px;
+  height: 108px;
+  pointer-events: none;
+}
+
+.gb-btn {
+  pointer-events: auto;
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  color: #fff9e6;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65), inset 0 2px 4px rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+
+.gb-btn-b {
+  left: 0;
+  bottom: 4px;
+  background: radial-gradient(circle at 35% 30%, #7d5aa8, #3d245e 78%);
+}
+
+.gb-btn-a {
+  right: 0;
+  top: 4px;
+  background: radial-gradient(circle at 35% 30%, #c8527a, #741f40 78%);
+}
+
+.gb-btn.pressed {
+  transform: scale(0.91);
+  border-color: #fff6c8;
+  box-shadow: 0 0 12px rgba(245, 216, 138, 0.85), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+}
+
+/* ============================================================================
+   MODE PORTRAIT MOBILE FAÇON GAME BOY : Écran en haut, manette en bas
+   ============================================================================ */
+@media (orientation: portrait) {
+  body.touch-active {
+    justify-content: flex-start;
+    background: linear-gradient(180deg, #060918 0%, #0d122d 60%, #151b3d 100%);
+  }
+
+  body.touch-active #game-stage {
+    width: 100vw;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    max-height: 54vh;
+    flex: 0 0 auto;
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 2px solid #2b3466;
+    background: #000000;
+  }
+
+  body.touch-active #touch-controls {
+    position: relative;
+    inset: auto;
+    flex: 1 1 auto;
+    width: 100vw;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: space-between;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 18px max(22px, env(safe-area-inset-bottom));
+  }
+
+  body.touch-active .touch-zone-left {
+    order: 1;
+    align-items: center;
+  }
+
+  body.touch-active .touch-zone-right {
+    order: 2;
+    align-items: center;
+  }
+
+  body.touch-active .touch-zone-center {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    gap: 24px;
+    margin-bottom: 0;
+    padding-top: 8px;
+  }
+}
+
+/* En mode paysage, placer SELECT (haut-gauche) et START (haut-droite) hors de l'écran 4:3 */
+@media (orientation: landscape) {
+  body.touch-active .touch-zone-center {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    left: max(20px, env(safe-area-inset-left));
+    right: max(20px, env(safe-area-inset-right));
+    margin-bottom: 0;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+}
+
+/* Écrans paysage compacts (ex. smartphones en mode horizontal) */
+@media (orientation: landscape) and (max-height: 460px) {
+  #touch-joystick {
+    width: 102px;
+    height: 102px;
+  }
+
+  #touch-stick-base {
+    width: 92px;
+    height: 92px;
+  }
+
+  #touch-stick-knob {
+    width: 38px;
+    height: 38px;
+  }
+
+  .gb-ab-cluster {
+    width: 112px;
+    height: 96px;
+  }
+
+  .gb-btn {
+    width: 48px;
+    height: 48px;
+    font-size: 16px;
+  }
 }

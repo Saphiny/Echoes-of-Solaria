@@ -1,5 +1,5 @@
 // Echoes of Solaria — Service Worker hors-ligne (Cache-First)
-const CACHE_NAME = 'echoes-of-solaria-v1';
+const CACHE_NAME = 'echoes-of-solaria-v2';
 
 // Fichiers essentiels garantis présents dans le dépôt (ne pas inclure spritesheet.png tant qu'il est absent)
 const CORE_ASSETS = [

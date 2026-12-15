@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Echoes of Solaria — Mini JRPG 16-bit au tour par tour optimisé 4:3 (320x240) pour console portable Android.">
+  <meta name="description" content="Echoes of Solaria — Mini JRPG 16-bit au tour par tour optimisé 4:3 (320x240) avec contrôles tactiles Game Boy pour mobile et console portable.">
   <title>Echoes of Solaria</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
@@ -15,11 +15,46 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <canvas id="game" width="320" height="240" aria-label="Echoes of Solaria"></canvas>
+  <main id="game-stage">
+    <canvas id="game" width="320" height="240" aria-label="Echoes of Solaria"></canvas>
+  </main>
+
+  <!-- Contrôles tactiles style Game Boy (transparence réglable via --touch-opacity) -->
+  <div id="touch-controls" aria-label="Contrôles tactiles" aria-hidden="true">
+    <div class="touch-zone-left">
+      <div id="touch-joystick" role="application" aria-label="Joystick directionnel">
+        <div id="touch-stick-base">
+          <span class="stick-dir stick-up"></span>
+          <span class="stick-dir stick-down"></span>
+          <span class="stick-dir stick-left"></span>
+          <span class="stick-dir stick-right"></span>
+          <div id="touch-stick-knob"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="touch-zone-center">
+      <button type="button" class="gb-pill" data-action="select" aria-label="Select">
+        <span class="gb-pill-bar"></span>
+        <span class="gb-pill-label">SELECT</span>
+      </button>
+      <button type="button" class="gb-pill" data-action="pause" aria-label="Start">
+        <span class="gb-pill-bar"></span>
+        <span class="gb-pill-label">START</span>
+      </button>
+    </div>
+
+    <div class="touch-zone-right">
+      <div class="gb-ab-cluster">
+        <button type="button" class="gb-btn gb-btn-b" data-action="cancel" aria-label="Bouton B">B</button>
+        <button type="button" class="gb-btn gb-btn-a" data-action="confirm" aria-label="Bouton A">A</button>
+      </div>
+    </div>
+  </div>
 
   <script src="./game.js"></script>
   <script>
-    // Enregistrement du Service Worker pour le mode hors-ligne PWA (Anbernic RG 406V / Android)
+    // Enregistrement du Service Worker pour le mode hors-ligne PWA (Mobile & RG 406V)
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {

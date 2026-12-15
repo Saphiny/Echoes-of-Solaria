@@ -13,6 +13,7 @@ const NATIVE_WIDTH = 320;
 const NATIVE_HEIGHT = 240;
 const TILE_SIZE = 16;
 const SAVE_STORAGE_KEY = 'echoes_of_solaria_save_v1';
+const SETTINGS_STORAGE_KEY = 'echoes_of_solaria_settings_v1';
 
 // ============================================================================
 // 1. GESTIONNAIRE D'ASSETS (Fallback procédural + support spritesheet.png)
@@ -1066,7 +1067,10 @@ const PIXEL_FONT_GLYPHS = {
   '_': ['.....','.....','.....','.....','.....','.....','.....','#####','.....'],
   '=': ['.....','.....','.....','#####','.....','#####','.....','.....','.....'],
   '*': ['.....','.#.#.','..#..','#####','..#..','.#.#.','.....','.....','.....'],
-  '&': ['.....','.##..','#..#.','.#...','.#.#.','#..#.','#..#.','.##.#','.....']
+  '&': ['.....','.##..','#..#.','.#...','.#.#.','#..#.','#..#.','.##.#','.....'],
+  '→': ['.....','.....','..#..','...#.','#####','...#.','..#..','.....','.....'],
+  '<': ['.....','...#.','..#..','.#...','..#..','...#.','.....','.....','.....'],
+  '>': ['.....','.#...','..#..','...#.','..#..','.#...','.....','.....','.....']
 };
 
 class PixelFont {
@@ -1359,7 +1363,7 @@ class AudioSynth {
 }
 
 // ============================================================================
-// 4. GESTIONNAIRE D'ENTRÉES UNIFIÉ (RG 406V Gamepad API + Clavier + Anti-rebond)
+// 4. GESTIONNAIRE D'ENTRÉES UNIFIÉ (Tactile Game Boy + Gamepad RG 406V + Clavier)
 // ============================================================================
 class InputManager {
   constructor(onFirstInput) {
@@ -1369,7 +1373,7 @@ class InputManager {
     // État logique courant et précédent pour détection de front (justPressed)
     this.held = {
       up: false, down: false, left: false, right: false,
-      confirm: false, cancel: false, pause: false
+      confirm: false, cancel: false, pause: false, select: false
     };
     this.prevHeld = { ...this.held };
 
@@ -1378,20 +1382,70 @@ class InputManager {
     this.lastMenuDirTime = { up: 0, down: 0, left: 0, right: 0 };
     this.stickDeadzone = 0.35;
 
-    // Clic / tap léger (utile sur écran tactile Android ou aperçu souris pour titre/dialogue)
+    // État du joystick et des boutons tactiles Game Boy (multi-touch par pointerId)
+    this.touchHeld = {
+      up: false, down: false, left: false, right: false,
+      confirm: false, cancel: false, pause: false, select: false
+    };
+    this.activeButtonPointers = new Map(); // pointerId -> { action, el }
+    this.joyPointerId = null;
+
+    // Configuration d'affichage tactile & haptique
+    this.hasTouchDevice = this._detectTouchDevice();
+    this.touchMode = 'auto'; // 'auto' | 'on' | 'off'
+    this.touchOpacity = 0.65;
+    this.hapticsEnabled = true;
+    this.usingGamepad = false;
+
+    // Tap direct sur le canvas uniquement (ignoré sur #touch-controls)
     this.pointerConfirmQueued = false;
 
     this._bindEvents();
+    this._bindTouchControls();
+    this.applyTouchSettings(this.touchMode, this.touchOpacity, this.hapticsEnabled);
+  }
+
+  _detectTouchDevice() {
+    if (typeof window === 'undefined') return false;
+    const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    return Boolean('ontouchstart' in window || (navigator && navigator.maxTouchPoints > 0) || coarse);
   }
 
   _triggerUnlock() {
     this.onFirstInput();
   }
 
+  _vibrate(ms = 10) {
+    if (!this.hapticsEnabled) return;
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(ms);
+      }
+    } catch (_) {
+      // Haptique indisponible
+    }
+  }
+
+  applyTouchSettings(mode, opacity, haptics) {
+    this.touchMode = mode || 'auto';
+    this.touchOpacity = Math.max(0.1, Math.min(1.0, Number(opacity) || 0.65));
+    if (typeof haptics === 'boolean') this.hapticsEnabled = haptics;
+
+    const show = this.touchMode === 'on' || (this.touchMode === 'auto' && this.hasTouchDevice && !this.usingGamepad);
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('touch-active', show);
+      document.documentElement.style.setProperty('--touch-opacity', this.touchOpacity.toFixed(2));
+      const overlay = document.getElementById('touch-controls');
+      if (overlay) {
+        overlay.setAttribute('aria-hidden', show ? 'false' : 'true');
+      }
+    }
+  }
+
   _bindEvents() {
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
-      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) {
         e.preventDefault();
       }
       this.keys.add(k);
@@ -1404,22 +1458,161 @@ class InputManager {
 
     window.addEventListener('blur', () => {
       this.keys.clear();
+      this._resetTouchState();
     });
 
     window.addEventListener('gamepadconnected', () => {
       this._triggerUnlock();
     });
 
-    window.addEventListener('pointerdown', () => {
+    window.addEventListener('pointerdown', (e) => {
       this._triggerUnlock();
+      if (e.target && typeof e.target.closest === 'function' && e.target.closest('#touch-controls')) {
+        return;
+      }
       this.pointerConfirmQueued = true;
     }, { passive: true });
+  }
+
+  _resetTouchState() {
+    this.joyPointerId = null;
+    this.activeButtonPointers.clear();
+    for (const k of Object.keys(this.touchHeld)) {
+      this.touchHeld[k] = false;
+    }
+    const base = document.getElementById('touch-stick-base');
+    const knob = document.getElementById('touch-stick-knob');
+    if (base) base.classList.remove('active');
+    if (knob) knob.style.transform = 'translate(0px, 0px)';
+    const pressedBtns = document.querySelectorAll('#touch-controls .pressed');
+    pressedBtns.forEach((btn) => btn.classList.remove('pressed'));
+  }
+
+  _syncTouchButtonsHeld() {
+    const counts = { confirm: 0, cancel: 0, pause: 0, select: 0 };
+    for (const entry of this.activeButtonPointers.values()) {
+      if (counts[entry.action] !== undefined) {
+        counts[entry.action] += 1;
+      }
+    }
+    for (const action of Object.keys(counts)) {
+      this.touchHeld[action] = counts[action] > 0;
+    }
+  }
+
+  _bindTouchControls() {
+    if (typeof document === 'undefined') return;
+    const controls = document.getElementById('touch-controls');
+    if (!controls) return;
+
+    // Boutons A, B, START, SELECT
+    const buttons = controls.querySelectorAll('[data-action]');
+    buttons.forEach((btn) => {
+      const action = btn.getAttribute('data-action');
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._triggerUnlock();
+        if (this.touchMode === 'auto' && this.usingGamepad) {
+          this.usingGamepad = false;
+          this.applyTouchSettings(this.touchMode, this.touchOpacity, this.hapticsEnabled);
+        }
+        try {
+          if (btn.setPointerCapture) btn.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        this.activeButtonPointers.set(e.pointerId, { action, el: btn });
+        btn.classList.add('pressed');
+        this._syncTouchButtonsHeld();
+        this._vibrate(10);
+      });
+
+      const releaseBtn = (e) => {
+        const entry = this.activeButtonPointers.get(e.pointerId);
+        if (entry) {
+          this.activeButtonPointers.delete(e.pointerId);
+          // Retirer la classe .pressed seulement si plus aucun doigt sur ce bouton
+          const stillHeld = Array.from(this.activeButtonPointers.values()).some((v) => v.el === entry.el);
+          if (!stillHeld) entry.el.classList.remove('pressed');
+          this._syncTouchButtonsHeld();
+        }
+      };
+      btn.addEventListener('pointerup', releaseBtn);
+      btn.addEventListener('pointercancel', releaseBtn);
+      btn.addEventListener('lostpointercapture', releaseBtn);
+    });
+
+    // Joystick analogique tactile
+    const joy = document.getElementById('touch-joystick');
+    const base = document.getElementById('touch-stick-base');
+    const knob = document.getElementById('touch-stick-knob');
+    if (joy && base && knob) {
+      const updateStick = (clientX, clientY) => {
+        const rect = base.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = Math.max(18, rect.width * 0.34);
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        const clamped = Math.min(maxR, dist);
+        const angle = Math.atan2(dy, dx);
+        const kx = dist > 0 ? Math.cos(angle) * clamped : 0;
+        const ky = dist > 0 ? Math.sin(angle) * clamped : 0;
+        knob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+
+        const nx = kx / maxR;
+        const ny = ky / maxR;
+        const dead = 0.28;
+        this.touchHeld.left = nx < -dead;
+        this.touchHeld.right = nx > dead;
+        this.touchHeld.up = ny < -dead;
+        this.touchHeld.down = ny > dead;
+      };
+
+      const releaseStick = (e) => {
+        if (e.pointerId !== this.joyPointerId) return;
+        this.joyPointerId = null;
+        this.touchHeld.up = false;
+        this.touchHeld.down = false;
+        this.touchHeld.left = false;
+        this.touchHeld.right = false;
+        base.classList.remove('active');
+        knob.style.transform = 'translate(0px, 0px)';
+      };
+
+      joy.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._triggerUnlock();
+        if (this.touchMode === 'auto' && this.usingGamepad) {
+          this.usingGamepad = false;
+          this.applyTouchSettings(this.touchMode, this.touchOpacity, this.hapticsEnabled);
+        }
+        this.joyPointerId = e.pointerId;
+        try {
+          if (joy.setPointerCapture) joy.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        base.classList.add('active');
+        updateStick(e.clientX, e.clientY);
+        this._vibrate(6);
+      });
+
+      joy.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== this.joyPointerId) return;
+        e.preventDefault();
+        updateStick(e.clientX, e.clientY);
+      });
+
+      joy.addEventListener('pointerup', releaseStick);
+      joy.addEventListener('pointercancel', releaseStick);
+      joy.addEventListener('lostpointercapture', releaseStick);
+    }
   }
 
   _readGamepad() {
     const state = {
       up: false, down: false, left: false, right: false,
-      confirm: false, cancel: false, pause: false
+      confirm: false, cancel: false, pause: false, select: false
     };
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
       return state;
@@ -1427,6 +1620,7 @@ class InputManager {
     const pads = navigator.getGamepads();
     if (!pads) return state;
 
+    let anyActive = false;
     for (let i = 0; i < pads.length; i++) {
       const gp = pads[i];
       if (!gp || !gp.connected) continue;
@@ -1435,13 +1629,11 @@ class InputManager {
       const axes = gp.axes || [];
       const pressed = (idx) => Boolean(btns[idx] && (btns[idx].pressed || btns[idx].value > 0.5));
 
-      // D-Pad standard HTML5 (12: Haut, 13: Bas, 14: Gauche, 15: Droite)
       if (pressed(12)) state.up = true;
       if (pressed(13)) state.down = true;
       if (pressed(14)) state.left = true;
       if (pressed(15)) state.right = true;
 
-      // Stick analogique gauche (axes 0 et 1, zone morte 0.35)
       if (axes.length >= 2) {
         if (axes[1] < -this.stickDeadzone) state.up = true;
         if (axes[1] > this.stickDeadzone) state.down = true;
@@ -1449,19 +1641,26 @@ class InputManager {
         if (axes[0] > this.stickDeadzone) state.right = true;
       }
 
-      // Boutons RG 406V / standard :
-      // 0 = Sud (A/B selon layout -> Valider), 1 = Est (Annuler), 3 = Nord, 9 = Start
       if (pressed(0)) state.confirm = true;
       if (pressed(1)) state.cancel = true;
       if (pressed(3) || pressed(9)) state.pause = true;
+      if (pressed(8)) state.select = true;
 
-      // Déblocage AudioContext si n'importe quel bouton manette est pressé
       for (let b = 0; b < btns.length; b++) {
         if (pressed(b)) {
+          anyActive = true;
           this._triggerUnlock();
           break;
         }
       }
+      if (axes.length >= 2 && (Math.abs(axes[0]) > this.stickDeadzone || Math.abs(axes[1]) > this.stickDeadzone)) {
+        anyActive = true;
+      }
+    }
+
+    if (anyActive && this.touchMode === 'auto' && !this.usingGamepad) {
+      this.usingGamepad = true;
+      this.applyTouchSettings(this.touchMode, this.touchOpacity, this.hapticsEnabled);
     }
     return state;
   }
@@ -1472,14 +1671,15 @@ class InputManager {
 
     const hasKey = (...list) => list.some((k) => this.keys.has(k));
 
-    this.held.up = hasKey('arrowup', 'z', 'w') || gp.up;
-    this.held.down = hasKey('arrowdown', 's') || gp.down;
-    this.held.left = hasKey('arrowleft', 'q', 'a') || gp.left;
-    this.held.right = hasKey('arrowright', 'd') || gp.right;
+    this.held.up = hasKey('arrowup', 'z', 'w') || gp.up || this.touchHeld.up;
+    this.held.down = hasKey('arrowdown', 's') || gp.down || this.touchHeld.down;
+    this.held.left = hasKey('arrowleft', 'q', 'a') || gp.left || this.touchHeld.left;
+    this.held.right = hasKey('arrowright', 'd') || gp.right || this.touchHeld.right;
 
-    this.held.confirm = hasKey('enter', ' ') || gp.confirm;
-    this.held.cancel = hasKey('escape', 'backspace', 'x') || gp.cancel;
-    this.held.pause = hasKey('escape', 'm') || gp.pause;
+    this.held.confirm = hasKey('enter', ' ') || gp.confirm || this.touchHeld.confirm;
+    this.held.cancel = hasKey('escape', 'backspace', 'x') || gp.cancel || this.touchHeld.cancel;
+    this.held.pause = hasKey('escape', 'm') || gp.pause || this.touchHeld.pause;
+    this.held.select = hasKey('tab', 'shift') || gp.select || this.touchHeld.select;
   }
 
   justPressed(action) {
@@ -1536,15 +1736,35 @@ const DATA = {
   ],
 
   equipment: {
-    weapon: {
-      name: 'Lame de Rosée',
-      atk: 4,
-      desc: ['Éclat du matin.', 'Fend l\'ombre.']
+    weapons: {
+      lame_rosee: {
+        id: 'lame_rosee',
+        name: 'Lame de Rosée',
+        atk: 4,
+        mag: 0,
+        desc: ['Éclat du matin.', 'Fend l\'ombre.']
+      },
+      epee_aurore: {
+        id: 'epee_aurore',
+        name: 'Épée d\'Aurore',
+        atk: 7,
+        mag: 2,
+        desc: ['Rayon forgé.', 'Brise l\'ombre.']
+      }
     },
-    armor: {
-      name: 'Tunique d\'Astre',
-      def: 3,
-      desc: ['Fil d\'argent.', 'Garde le jour.']
+    armors: {
+      tunique_astre: {
+        id: 'tunique_astre',
+        name: 'Tunique d\'Astre',
+        def: 3,
+        desc: ['Fil d\'argent.', 'Garde le jour.']
+      },
+      mantelet_nacre: {
+        id: 'mantelet_nacre',
+        name: 'Mantelet Nacré',
+        def: 6,
+        desc: ['Tissage d\'aube.', 'Pare la nuit.']
+      }
     }
   },
 
@@ -1583,6 +1803,13 @@ const DATA = {
       healHp: 0,
       healMp: 18,
       desc: ['Goutte de ciel.', 'Rend l\'élan.']
+    },
+    elixir: {
+      id: 'elixir',
+      name: 'Élixir Solaire',
+      healHp: 999,
+      healMp: 999,
+      desc: ['Aube pure.', 'Rend PV et PM.']
     }
   },
 
@@ -1641,15 +1868,20 @@ class Player {
     this.baseDef = 3;
     this.mag = 14;
 
+    this.ownedWeapons = ['lame_rosee'];
+    this.ownedArmors = ['tunique_astre'];
     this.equipment = {
-      weapon: DATA.equipment.weapon,
-      armor: DATA.equipment.armor
+      weapon: DATA.equipment.weapons.lame_rosee,
+      armor: DATA.equipment.armors.tunique_astre
     };
 
     this.inventory = {
       fiole: 3,
-      larme: 1
+      larme: 1,
+      elixir: 0
     };
+
+    this.playTimeSec = 0;
 
     // Position sur la carte (à l'orée du Cloître du Zénith)
     this.tx = 8;
@@ -1668,11 +1900,41 @@ class Player {
   }
 
   get totalAtk() {
-    return this.baseAtk + this.equipment.weapon.atk;
+    return this.baseAtk + (this.equipment.weapon ? this.equipment.weapon.atk : 0);
   }
 
   get totalDef() {
-    return this.baseDef + this.equipment.armor.def;
+    return this.baseDef + (this.equipment.armor ? this.equipment.armor.def : 0);
+  }
+
+  get totalMag() {
+    return this.mag + (this.equipment.weapon ? (this.equipment.weapon.mag || 0) : 0);
+  }
+
+  unlockWeapon(id) {
+    if (DATA.equipment.weapons[id] && !this.ownedWeapons.includes(id)) {
+      this.ownedWeapons.push(id);
+    }
+  }
+
+  unlockArmor(id) {
+    if (DATA.equipment.armors[id] && !this.ownedArmors.includes(id)) {
+      this.ownedArmors.push(id);
+    }
+  }
+
+  equipWeapon(id) {
+    const w = DATA.equipment.weapons[id];
+    if (!w || !this.ownedWeapons.includes(id)) return false;
+    this.equipment.weapon = w;
+    return true;
+  }
+
+  equipArmor(id) {
+    const a = DATA.equipment.armors[id];
+    if (!a || !this.ownedArmors.includes(id)) return false;
+    this.equipment.armor = a;
+    return true;
   }
 
   fullRestore() {
@@ -1732,6 +1994,11 @@ class Player {
       baseDef: this.baseDef,
       mag: this.mag,
       inventory: { ...this.inventory },
+      ownedWeapons: [...this.ownedWeapons],
+      ownedArmors: [...this.ownedArmors],
+      weaponId: this.equipment.weapon ? this.equipment.weapon.id : 'lame_rosee',
+      armorId: this.equipment.armor ? this.equipment.armor.id : 'tunique_astre',
+      playTimeSec: Math.floor(this.playTimeSec),
       tx: this.tx,
       ty: this.ty,
       dir: this.dir
@@ -1752,8 +2019,24 @@ class Player {
     this.mag = data.mag ?? 14;
     this.inventory = {
       fiole: data.inventory?.fiole ?? 3,
-      larme: data.inventory?.larme ?? 1
+      larme: data.inventory?.larme ?? 1,
+      elixir: data.inventory?.elixir ?? 0
     };
+    this.ownedWeapons = Array.isArray(data.ownedWeapons) && data.ownedWeapons.length
+      ? data.ownedWeapons.filter((id) => Boolean(DATA.equipment.weapons[id]))
+      : ['lame_rosee'];
+    this.ownedArmors = Array.isArray(data.ownedArmors) && data.ownedArmors.length
+      ? data.ownedArmors.filter((id) => Boolean(DATA.equipment.armors[id]))
+      : ['tunique_astre'];
+    const wId = DATA.equipment.weapons[data.weaponId] ? data.weaponId : 'lame_rosee';
+    const aId = DATA.equipment.armors[data.armorId] ? data.armorId : 'tunique_astre';
+    if (!this.ownedWeapons.includes(wId)) this.ownedWeapons.push(wId);
+    if (!this.ownedArmors.includes(aId)) this.ownedArmors.push(aId);
+    this.equipment = {
+      weapon: DATA.equipment.weapons[wId],
+      armor: DATA.equipment.armors[aId]
+    };
+    this.playTimeSec = data.playTimeSec ?? 0;
     this.tx = data.tx ?? 8;
     this.ty = data.ty ?? 21;
     this.px = this.tx * TILE_SIZE;
@@ -1853,6 +2136,16 @@ class WorldMap {
         ty: 23,
         itemId: 'fiole',
         qty: 1,
+        weaponId: 'epee_aurore',
+        opened: false
+      },
+      {
+        id: 'clairiere_mantelet',
+        tx: 6,
+        ty: 4,
+        itemId: 'elixir',
+        qty: 1,
+        armorId: 'mantelet_nacre',
         opened: false
       }
     ];
@@ -2153,24 +2446,14 @@ class BattleSystem {
         spell: sp
       }));
     }
-    return [
-      {
-        kind: 'item',
-        id: 'fiole',
-        name: DATA.items.fiole.name,
-        rightLabel: `x${this.player.inventory.fiole || 0}`,
-        enabled: (this.player.inventory.fiole || 0) > 0,
-        desc: DATA.items.fiole.desc
-      },
-      {
-        kind: 'item',
-        id: 'larme',
-        name: DATA.items.larme.name,
-        rightLabel: `x${this.player.inventory.larme || 0}`,
-        enabled: (this.player.inventory.larme || 0) > 0,
-        desc: DATA.items.larme.desc
-      }
-    ];
+    return ['fiole', 'larme', 'elixir'].map((id) => ({
+      kind: 'item',
+      id,
+      name: DATA.items[id].name,
+      rightLabel: `x${this.player.inventory[id] || 0}`,
+      enabled: (this.player.inventory[id] || 0) > 0,
+      desc: DATA.items[id].desc
+    }));
   }
 
   update(dt, input, nowMs) {
@@ -2194,6 +2477,17 @@ class BattleSystem {
         this.setLog('Que va faire le Pèlerin ?');
       }
       return;
+    }
+
+    if (this.phase === 'command' || this.phase === 'submenu') {
+      if (input.justPressed('select')) {
+        this.audio.playCursor();
+        const tip = this.enemy.isBoss
+          ? 'Manteau conseillé !'
+          : (this.enemy.def >= 6 ? 'Faible à la magie !' : 'Lame efficace.');
+        this.setLog(`${this.enemy.name}: ${this.enemy.hp}/${this.enemy.maxHp}PV ATQ${this.enemy.atk} DEF${this.enemy.def}. ${tip}`);
+        return;
+      }
     }
 
     if (this.phase === 'command') {
@@ -2297,9 +2591,10 @@ class BattleSystem {
     this.effect = { type: 'slash', timer: 0.35, duration: 0.35 };
     this.audio.playSword();
     this.addFloating(`${dmg}`, 74, 86, crit ? '#fff29c' : '#ffffff');
+    const wName = this.player.equipment.weapon ? this.player.equipment.weapon.name : 'Le Pèlerin';
     this.setLog(crit
       ? `Coup lumineux ! ${this.enemy.name} perd ${dmg} PV.`
-      : `Lame de Rosée frappe : ${dmg} dégâts !`);
+      : `${wName} frappe : ${dmg} dégâts !`);
 
     this.phase = 'player_anim';
     this.timer = 0.78;
@@ -2314,7 +2609,7 @@ class BattleSystem {
     this.timer = 0.85;
 
     if (spell.id === 'eclat') {
-      const dmg = Math.max(12, Math.round(this.player.mag * 1.68 + Math.random() * 5));
+      const dmg = Math.max(12, Math.round(this.player.totalMag * 1.68 + Math.random() * 5));
       this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
       this.enemyFlash = 0.4;
       this.effect = { type: 'solar', timer: 0.45, duration: 0.45 };
@@ -2322,7 +2617,7 @@ class BattleSystem {
       this.addFloating(`${dmg}`, 74, 84, '#ffe98a');
       this.setLog(`Éclat d'Astre ! ${dmg} dégâts lumineux.`);
     } else if (spell.id === 'rosee') {
-      const heal = Math.round(this.player.mag * 1.85 + 10);
+      const heal = Math.round(this.player.totalMag * 1.85 + 10);
       const before = this.player.hp;
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
       const gained = this.player.hp - before;
@@ -2352,6 +2647,11 @@ class BattleSystem {
       this.audio.playSpellHeal();
       this.addFloating(`+${res.healedHp}`, 246, 98, '#9cffb4');
       this.setLog(`Fiole d'Aurore : +${res.healedHp} PV.`);
+    } else if (res && res.item.id === 'elixir') {
+      this.effect = { type: 'heal', timer: 0.45, duration: 0.45 };
+      this.audio.playDawnChime();
+      this.addFloating('MAX', 244, 98, '#fff29c');
+      this.setLog('Élixir Solaire : PV et PM restaurés !');
     } else if (res) {
       this.effect = { type: 'ether', timer: 0.4, duration: 0.4 };
       this.audio.playSpellEther();
@@ -2644,9 +2944,19 @@ class Game {
     this.player = new Player();
     this.battle = new BattleSystem(this.player, this.audio, (res) => this.onBattleComplete(res));
 
-    this.mode = 'title'; // title | prologue | explore | dialogue | pause | transition | battle | ending
+    this.mode = 'loading'; // loading | title | prologue | explore | dialogue | pause | transition | battle | ending
     this.prevTime = performance.now();
     this.elapsed = 0;
+
+    // Paramètres persistants (transparence manette, affichage tactile, audio, vibrations, vitesse chargement)
+    this.settings = {
+      touchMode: 'auto',
+      touchOpacity: 0.65,
+      haptics: true,
+      loadingSpeed: 'normal',
+      muted: false
+    };
+    this.loadSettings();
 
     // État persistant de progression
     this.state = {
@@ -2657,13 +2967,24 @@ class Game {
 
     // Écran-titre
     this.hasSave = Boolean(this.peekSave());
-    this.titleIndex = 0; // 0: Continuer (si save) ou Commencer
+    this.titleIndex = 0;
     this.titleStars = Array.from({ length: 48 }, () => ({
       x: Math.floor(Math.random() * NATIVE_WIDTH),
       y: Math.floor(Math.random() * NATIVE_HEIGHT),
       phase: Math.random() * Math.PI * 2,
       bright: Math.random() > 0.5
     }));
+
+    // Faux temps de chargement rétro
+    this.loadingState = {
+      label: 'Éveil des Échos de Solaria...',
+      tip: 'Les astres gardent chaque souvenir.',
+      elapsed: 0,
+      duration: 0.9,
+      progress: 0,
+      onDone: null
+    };
+    this.lastZoneLoadAt = -10;
 
     // Prologue & dialogues
     this.dialogueQueue = [];
@@ -2675,21 +2996,39 @@ class Game {
     this.transitionTimer = 0;
     this.pendingEncounter = null;
 
-    // Zone banner & toast d'exploration
+    // Zone banner & exploration
     this.currentZone = '';
     this.zoneBannerTimer = 0;
     this.stepsInForest = 0;
 
-    // Menu Pause
-    this.pauseTab = 0; // 0: Statut, 1: Équipement, 2: Sac, 3: Son, 4: Sauver, 5: Titre
-    this.pauseBagIndex = 0;
-    this.pauseInSubBag = false;
+    // Menu complet style Final Fantasy
+    this.pauseCmds = ['Objets', 'Magie', 'Équipement', 'Statut', 'Paramètres', 'Sauver', 'Titre'];
+    this.pauseTab = 0;
+    this.pauseSub = null; // null | 'items' | 'magic' | 'equip' | 'status' | 'settings'
+    this.pauseItemIndex = 0;
+    this.pauseMagicIndex = 0;
+    this.equipSlotIndex = 0; // 0: Arme, 1: Armure
+    this.equipPickMode = false;
+    this.equipPickIndex = 0;
+    this.settingsIndex = 0;
+    this.settingsReturnMode = 'pause';
     this.pauseNotice = '';
     this.pauseNoticeTimer = 0;
 
     // Caméra
     this.camX = 0;
     this.camY = 0;
+  }
+
+  startBoot() {
+    this.startLoading({
+      label: 'Éveil des Échos de Solaria...',
+      tip: 'Mobile : contrôles Game Boy réglables dans Paramètres.',
+      duration: 0.95,
+      onDone: () => {
+        this.mode = 'title';
+      }
+    });
   }
 
   start() {
@@ -2702,6 +3041,85 @@ class Game {
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+  }
+
+  // --- Paramètres persistants (localStorage) ---
+  loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (['auto', 'on', 'off'].includes(parsed.touchMode)) this.settings.touchMode = parsed.touchMode;
+        if (typeof parsed.touchOpacity === 'number') {
+          this.settings.touchOpacity = Math.max(0.1, Math.min(1.0, Math.round(parsed.touchOpacity * 10) / 10));
+        }
+        if (typeof parsed.haptics === 'boolean') this.settings.haptics = parsed.haptics;
+        if (['normal', 'fast'].includes(parsed.loadingSpeed)) this.settings.loadingSpeed = parsed.loadingSpeed;
+        if (typeof parsed.muted === 'boolean') this.settings.muted = parsed.muted;
+      }
+    } catch (_) {
+      // Paramètres par défaut conservés
+    }
+    this.applySettings();
+  }
+
+  saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
+    } catch (_) {}
+  }
+
+  applySettings() {
+    this.audio.muted = Boolean(this.settings.muted);
+    if (this.audio.master && this.audio.ctx) {
+      this.audio.master.gain.setTargetAtTime(this.audio.muted ? 0 : 0.22, this.audio.ctx.currentTime, 0.01);
+    }
+    this.input.applyTouchSettings(this.settings.touchMode, this.settings.touchOpacity, this.settings.haptics);
+  }
+
+  // --- Faux temps de chargement rétro ---
+  startLoading({ label, tip, duration = 0.7, onDone }) {
+    const mult = this.settings.loadingSpeed === 'fast' ? 0.55 : 1.0;
+    const tips = [
+      'Astuce : SELECT ouvre vite les Paramètres.',
+      'Astuce : Manteau d\'Aurore réduit les coups de Sélénéa.',
+      'Astuce : Explorez la Sylve et les Clairières pour vous équiper.',
+      'Astuce : Les dalles du Cloître abritent la Vigile d\'Aube.'
+    ];
+    this.loadingState = {
+      label: label || 'Chargement...',
+      tip: tip || tips[Math.floor(Math.random() * tips.length)],
+      elapsed: 0,
+      duration: Math.max(0.32, duration * mult),
+      progress: 0,
+      onDone: onDone || null
+    };
+    this.mode = 'loading';
+  }
+
+  updateLoading(dt) {
+    this.input.consumePointerQueue();
+    const st = this.loadingState;
+    st.elapsed += dt;
+    const raw = Math.min(1, st.elapsed / st.duration);
+    // Courbe par paliers réalistes (micro-paliers autour de 35% et 78%)
+    let eased;
+    if (raw < 0.35) {
+      eased = (raw / 0.35) * 0.42;
+    } else if (raw < 0.52) {
+      eased = 0.42 + ((raw - 0.35) / 0.17) * 0.06;
+    } else if (raw < 0.82) {
+      eased = 0.48 + ((raw - 0.52) / 0.30) * 0.34;
+    } else {
+      eased = 0.82 + ((raw - 0.82) / 0.18) * 0.18;
+    }
+    st.progress = Math.min(1, eased);
+    if (raw >= 1) {
+      st.progress = 1;
+      const cb = st.onDone;
+      st.onDone = null;
+      if (cb) cb();
+    }
   }
 
   // --- Sauvegarde locale automatique (localStorage) ---
@@ -2717,7 +3135,7 @@ class Game {
   saveGame() {
     try {
       const payload = {
-        version: 1,
+        version: 2,
         player: this.player.toJSON(),
         state: { ...this.state },
         chests: this.world.chests.map((c) => ({ id: c.id, opened: c.opened })),
@@ -2746,7 +3164,6 @@ class Game {
         if (chest) chest.opened = Boolean(saved.opened);
       }
     }
-    this.audio.muted = Boolean(data.muted);
     this.currentZone = this.world.getZoneName(this.player.tx, this.player.ty);
     this.zoneBannerTimer = 2.4;
     this.snapCamera();
@@ -2764,12 +3181,18 @@ class Game {
     this.stepsInForest = 0;
     this.currentZone = this.world.getZoneName(this.player.tx, this.player.ty);
     this.snapCamera();
-    this.openDialogue(DATA.prologue, () => {
-      this.mode = 'explore';
-      this.zoneBannerTimer = 2.8;
-      this.audio.playDawnChime();
-      this.saveGame();
-    }, 'prologue');
+    this.startLoading({
+      label: 'Ouverture des annales de Solaria...',
+      duration: 0.72,
+      onDone: () => {
+        this.openDialogue(DATA.prologue, () => {
+          this.mode = 'explore';
+          this.zoneBannerTimer = 2.8;
+          this.audio.playDawnChime();
+          this.saveGame();
+        }, 'prologue');
+      }
+    });
   }
 
   openDialogue(pages, onFinish = null, mode = 'dialogue') {
@@ -2778,6 +3201,21 @@ class Game {
     this.dialogueChars = 0;
     this.dialogueOnFinish = onFinish;
     this.mode = mode;
+  }
+
+  openPauseMenu(initialTab = 0, initialSub = null, returnMode = 'explore') {
+    this.pauseTab = initialTab;
+    this.pauseSub = initialSub;
+    this.pauseItemIndex = 0;
+    this.pauseMagicIndex = 0;
+    this.equipSlotIndex = 0;
+    this.equipPickMode = false;
+    this.equipPickIndex = 0;
+    this.settingsIndex = 0;
+    this.settingsReturnMode = returnMode;
+    this.pauseNotice = '';
+    this.pauseNoticeTimer = 0;
+    this.mode = 'pause';
   }
 
   snapCamera() {
@@ -2807,7 +3245,20 @@ class Game {
       this.pauseNoticeTimer = Math.max(0, this.pauseNoticeTimer - dt);
     }
 
+    // Incrémenter le temps de jeu pendant l'aventure active
+    if (this.mode === 'explore' || this.mode === 'battle' || this.mode === 'dialogue') {
+      this.player.playTimeSec += dt;
+    }
+
+    // Éviter qu'un tap sur le canvas hors écran-titre/dialogue ne déclenche A
+    if (!['title', 'prologue', 'dialogue', 'ending'].includes(this.mode)) {
+      this.input.consumePointerQueue();
+    }
+
     switch (this.mode) {
+      case 'loading':
+        this.updateLoading(dt);
+        break;
       case 'title':
         this.updateTitle(nowMs);
         break;
@@ -2824,9 +3275,17 @@ class Game {
       case 'transition':
         this.transitionTimer -= dt;
         if (this.transitionTimer <= 0) {
-          this.mode = 'battle';
-          this.battle.start(this.pendingEncounter.enemyId, this.pendingEncounter.theme);
+          const enc = this.pendingEncounter;
           this.pendingEncounter = null;
+          this.startLoading({
+            label: 'Préparation du combat...',
+            tip: 'Utilisez SELECT en combat pour analyser l\'ennemi.',
+            duration: 0.45,
+            onDone: () => {
+              this.mode = 'battle';
+              this.battle.start(enc.enemyId, enc.theme);
+            }
+          });
         }
         break;
       case 'battle':
@@ -2843,19 +3302,48 @@ class Game {
     }
   }
 
+  getTitleOptions() {
+    return this.hasSave
+      ? ['Continuer', 'Nouvelle quête', 'Paramètres']
+      : ['Nouvelle quête', 'Paramètres'];
+  }
+
   updateTitle(nowMs) {
-    if (this.hasSave) {
-      const dir = this.input.getMenuDirection(nowMs);
-      if (dir === 'up' || dir === 'down') {
-        this.titleIndex = 1 - this.titleIndex;
-        this.audio.playCursor();
-      }
+    const opts = this.getTitleOptions();
+    if (this.titleIndex >= opts.length) this.titleIndex = 0;
+
+    if (this.input.justPressed('select')) {
+      this.audio.playConfirm();
+      this.openPauseMenu(4, 'settings', 'title');
+      return;
     }
+
+    const dir = this.input.getMenuDirection(nowMs);
+    if (dir === 'up') {
+      this.titleIndex = (this.titleIndex + opts.length - 1) % opts.length;
+      this.audio.playCursor();
+    } else if (dir === 'down') {
+      this.titleIndex = (this.titleIndex + 1) % opts.length;
+      this.audio.playCursor();
+    }
+
     if (this.input.justPressed('confirm')) {
+      const choice = opts[this.titleIndex];
+      if (choice === 'Paramètres') {
+        this.audio.playConfirm();
+        this.openPauseMenu(4, 'settings', 'title');
+        return;
+      }
       this.audio.playDawnChime();
-      if (this.hasSave && this.titleIndex === 0) {
-        this.loadGame();
-        this.mode = 'explore';
+      if (choice === 'Continuer') {
+        this.startLoading({
+          label: 'Reprise de la quête...',
+          duration: 0.72,
+          onDone: () => {
+            this.loadGame();
+            this.mode = 'explore';
+          }
+        });
       } else {
         this.startNewQuest();
       }
@@ -2892,13 +3380,15 @@ class Game {
       this.zoneBannerTimer = Math.max(0, this.zoneBannerTimer - dt);
     }
 
-    if (this.input.justPressed('pause')) {
-      this.input.consumePointerQueue();
+    if (this.input.justPressed('select')) {
       this.audio.playConfirm();
-      this.pauseTab = 0;
-      this.pauseInSubBag = false;
-      this.pauseNotice = '';
-      this.mode = 'pause';
+      this.openPauseMenu(4, 'settings', 'explore');
+      return;
+    }
+
+    if (this.input.justPressed('pause')) {
+      this.audio.playConfirm();
+      this.openPauseMenu(0, null, 'explore');
       return;
     }
 
@@ -2952,11 +3442,21 @@ class Game {
       this.currentZone = zone;
       this.zoneBannerTimer = 2.6;
       this.saveGame();
+      if (this.elapsed - this.lastZoneLoadAt >= 4.0) {
+        this.lastZoneLoadAt = this.elapsed;
+        this.startLoading({
+          label: `Traversée : ${zone}`,
+          duration: 0.46,
+          onDone: () => {
+            this.mode = 'explore';
+          }
+        });
+        return;
+      }
     }
 
     if (this.world.isEncounterTile(this.player.tx, this.player.ty)) {
       this.stepsInForest += 1;
-      // Combat aléatoire dans la Sylve des Murmures (à partir du 4e pas)
       if (this.stepsInForest >= 4 && Math.random() < 0.16) {
         this.stepsInForest = 0;
         const enemyId = Math.random() < 0.6 ? 'luciole' : 'sentinelle';
@@ -3019,13 +3519,27 @@ class Game {
         this.openDialogue(['Ce coffre de pierre est désormais vide.']);
       } else {
         chest.opened = true;
-        this.player.inventory[chest.itemId] = (this.player.inventory[chest.itemId] || 0) + chest.qty;
         this.audio.playDawnChime();
-        const item = DATA.items[chest.itemId];
-        this.openDialogue([
-          `Tu découvres une ${item.name} !`,
-          `${item.desc[0]} ${item.desc[1]}`
-        ], () => {
+        const pages = [];
+        if (chest.weaponId) {
+          this.player.unlockWeapon(chest.weaponId);
+          const w = DATA.equipment.weapons[chest.weaponId];
+          pages.push(`Tu découvres l'arme : ${w.name} ! (ATQ +${w.atk}, MAG +${w.mag || 0})`);
+        }
+        if (chest.armorId) {
+          this.player.unlockArmor(chest.armorId);
+          const a = DATA.equipment.armors[chest.armorId];
+          pages.push(`Tu découvres l'armure : ${a.name} ! (DEF +${a.def})`);
+        }
+        if (chest.itemId) {
+          this.player.inventory[chest.itemId] = (this.player.inventory[chest.itemId] || 0) + (chest.qty || 1);
+          const item = DATA.items[chest.itemId];
+          pages.push(`Tu trouves : ${item.name} ! ${item.desc[0]} ${item.desc[1]}`);
+        }
+        if (chest.weaponId || chest.armorId) {
+          pages.push('[Équipe-la dans le menu FF -> Équipement !]');
+        }
+        this.openDialogue(pages, () => {
           this.saveGame();
           this.mode = 'explore';
         });
@@ -3052,7 +3566,7 @@ class Game {
   startBattleTransition(enemyId, theme) {
     this.audio.playEncounter();
     this.pendingEncounter = { enemyId, theme };
-    this.transitionTimer = 0.65;
+    this.transitionTimer = 0.55;
     this.mode = 'transition';
   }
 
@@ -3092,81 +3606,299 @@ class Game {
     ]);
   }
 
-  // --- Menu Pause ---
-  updatePause(nowMs) {
-    if (this.input.justPressed('pause')) {
-      this.audio.playCancel();
+  // --- Menu complet style Final Fantasy ---
+  closePauseToPrevious() {
+    if (this.settingsReturnMode === 'title') {
+      this.mode = 'title';
+    } else {
       this.saveGame();
       this.mode = 'explore';
+    }
+  }
+
+  updatePause(nowMs) {
+    if (this.input.justPressed('pause') || (this.pauseSub === 'settings' && this.input.justPressed('select'))) {
+      this.audio.playCancel();
+      this.closePauseToPrevious();
       return;
     }
 
     const dir = this.input.getMenuDirection(nowMs);
 
-    if (this.pauseInSubBag) {
-      if (dir === 'up' || dir === 'down') {
-        this.pauseBagIndex = 1 - this.pauseBagIndex;
-        this.audio.playCursor();
-      } else if (this.input.justPressed('cancel')) {
+    if (this.pauseSub === 'items') {
+      this.updatePauseItems(dir);
+      return;
+    }
+    if (this.pauseSub === 'magic') {
+      this.updatePauseMagic(dir);
+      return;
+    }
+    if (this.pauseSub === 'equip') {
+      this.updatePauseEquip(dir);
+      return;
+    }
+    if (this.pauseSub === 'status') {
+      if (this.input.justPressed('cancel') || this.input.justPressed('confirm')) {
         this.audio.playCancel();
-        this.pauseInSubBag = false;
-      } else if (this.input.justPressed('confirm')) {
-        const itemId = this.pauseBagIndex === 0 ? 'fiole' : 'larme';
-        const res = this.player.useItem(itemId);
-        if (!res) {
-          this.audio.playCancel();
-          this.pauseNotice = 'Aucun exemplaire restant.';
-          this.pauseNoticeTimer = 1.6;
-        } else {
-          this.audio.playSpellHeal();
-          this.pauseNotice = res.item.id === 'fiole'
-            ? `+${res.healedHp} PV restaurés.`
-            : `+${res.healedMp} PM restaurés.`;
-          this.pauseNoticeTimer = 1.8;
-          this.saveGame();
-        }
+        this.pauseSub = null;
       }
       return;
     }
+    if (this.pauseSub === 'settings') {
+      this.updatePauseSettings(dir);
+      return;
+    }
 
+    // Vue racine du menu FF
     if (dir === 'up') {
-      this.pauseTab = (this.pauseTab + 5) % 6;
+      this.pauseTab = (this.pauseTab + this.pauseCmds.length - 1) % this.pauseCmds.length;
       this.audio.playCursor();
     } else if (dir === 'down') {
-      this.pauseTab = (this.pauseTab + 1) % 6;
+      this.pauseTab = (this.pauseTab + 1) % this.pauseCmds.length;
       this.audio.playCursor();
     }
 
     if (this.input.justPressed('cancel')) {
       this.audio.playCancel();
-      this.saveGame();
-      this.mode = 'explore';
+      this.closePauseToPrevious();
       return;
     }
 
     if (this.input.justPressed('confirm')) {
-      if (this.pauseTab === 2) {
+      if (this.pauseTab === 0) {
         this.audio.playConfirm();
-        this.pauseInSubBag = true;
-        this.pauseBagIndex = 0;
+        this.pauseSub = 'items';
+        this.pauseItemIndex = 0;
+      } else if (this.pauseTab === 1) {
+        this.audio.playConfirm();
+        this.pauseSub = 'magic';
+        this.pauseMagicIndex = 0;
+      } else if (this.pauseTab === 2) {
+        this.audio.playConfirm();
+        this.pauseSub = 'equip';
+        this.equipSlotIndex = 0;
+        this.equipPickMode = false;
+        this.equipPickIndex = 0;
       } else if (this.pauseTab === 3) {
-        const muted = this.audio.toggleMute();
-        if (!muted) this.audio.playConfirm();
-        this.pauseNotice = muted ? 'Audio coupé.' : 'Audio activé.';
-        this.pauseNoticeTimer = 1.5;
-        this.saveGame();
+        this.audio.playConfirm();
+        this.pauseSub = 'status';
       } else if (this.pauseTab === 4) {
-        this.audio.playDawnChime();
-        this.saveGame();
-        this.pauseNotice = 'Quête sauvegardée !';
-        this.pauseNoticeTimer = 1.8;
+        this.audio.playConfirm();
+        this.pauseSub = 'settings';
+        this.settingsIndex = 0;
       } else if (this.pauseTab === 5) {
+        this.audio.playDawnChime();
+        this.startLoading({
+          label: 'Gravure des Échos...',
+          duration: 0.52,
+          onDone: () => {
+            this.saveGame();
+            this.mode = 'pause';
+            this.pauseNotice = 'Quête sauvegardée !';
+            this.pauseNoticeTimer = 1.9;
+          }
+        });
+      } else if (this.pauseTab === 6) {
         this.audio.playCancel();
         this.saveGame();
-        this.titleIndex = 0;
+        this.startLoading({
+          label: 'Retour vers les astres...',
+          duration: 0.48,
+          onDone: () => {
+            this.titleIndex = 0;
+            this.mode = 'title';
+          }
+        });
+      }
+    }
+  }
+
+  updatePauseItems(dir) {
+    const ids = ['fiole', 'larme', 'elixir'];
+    if (dir === 'up') {
+      this.pauseItemIndex = (this.pauseItemIndex + ids.length - 1) % ids.length;
+      this.audio.playCursor();
+    } else if (dir === 'down') {
+      this.pauseItemIndex = (this.pauseItemIndex + 1) % ids.length;
+      this.audio.playCursor();
+    } else if (this.input.justPressed('cancel')) {
+      this.audio.playCancel();
+      this.pauseSub = null;
+    } else if (this.input.justPressed('confirm')) {
+      const id = ids[this.pauseItemIndex];
+      const res = this.player.useItem(id);
+      if (!res) {
+        this.audio.playCancel();
+        this.pauseNotice = 'Aucun exemplaire restant.';
+        this.pauseNoticeTimer = 1.6;
+      } else {
+        this.audio.playSpellHeal();
+        if (res.item.id === 'elixir') {
+          this.pauseNotice = 'PV et PM restaurés !';
+        } else if (res.item.id === 'fiole') {
+          this.pauseNotice = `+${res.healedHp} PV restaurés.`;
+        } else {
+          this.pauseNotice = `+${res.healedMp} PM restaurés.`;
+        }
+        this.pauseNoticeTimer = 1.8;
+        this.saveGame();
+      }
+    }
+  }
+
+  updatePauseMagic(dir) {
+    const spells = DATA.spells;
+    if (dir === 'up') {
+      this.pauseMagicIndex = (this.pauseMagicIndex + spells.length - 1) % spells.length;
+      this.audio.playCursor();
+    } else if (dir === 'down') {
+      this.pauseMagicIndex = (this.pauseMagicIndex + 1) % spells.length;
+      this.audio.playCursor();
+    } else if (this.input.justPressed('cancel')) {
+      this.audio.playCancel();
+      this.pauseSub = null;
+    } else if (this.input.justPressed('confirm')) {
+      const sp = spells[this.pauseMagicIndex];
+      if (sp.id !== 'rosee') {
+        this.audio.playCancel();
+        this.pauseNotice = 'Sort réservé au combat.';
+        this.pauseNoticeTimer = 1.6;
+        return;
+      }
+      if (this.player.mp < sp.cost) {
+        this.audio.playCancel();
+        this.pauseNotice = 'Pas assez de PM !';
+        this.pauseNoticeTimer = 1.6;
+        return;
+      }
+      if (this.player.hp >= this.player.maxHp) {
+        this.audio.playCancel();
+        this.pauseNotice = 'PV déjà au maximum.';
+        this.pauseNoticeTimer = 1.6;
+        return;
+      }
+      this.player.mp -= sp.cost;
+      const heal = Math.round(this.player.totalMag * 1.85 + 10);
+      const before = this.player.hp;
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+      const gained = this.player.hp - before;
+      this.audio.playSpellHeal();
+      this.pauseNotice = `Rosée d'Aube : +${gained} PV.`;
+      this.pauseNoticeTimer = 1.8;
+      this.saveGame();
+    }
+  }
+
+  updatePauseEquip(dir) {
+    const list = this.equipSlotIndex === 0 ? this.player.ownedWeapons : this.player.ownedArmors;
+
+    if (this.equipPickMode) {
+      if (dir === 'up') {
+        this.equipPickIndex = (this.equipPickIndex + list.length - 1) % list.length;
+        this.audio.playCursor();
+      } else if (dir === 'down') {
+        this.equipPickIndex = (this.equipPickIndex + 1) % list.length;
+        this.audio.playCursor();
+      } else if (this.input.justPressed('cancel')) {
+        this.audio.playCancel();
+        this.equipPickMode = false;
+      } else if (this.input.justPressed('confirm')) {
+        const chosenId = list[this.equipPickIndex];
+        if (this.equipSlotIndex === 0) {
+          this.player.equipWeapon(chosenId);
+          this.pauseNotice = `${this.player.equipment.weapon.name} équipée !`;
+        } else {
+          this.player.equipArmor(chosenId);
+          this.pauseNotice = `${this.player.equipment.armor.name} équipée !`;
+        }
+        this.audio.playDawnChime();
+        this.pauseNoticeTimer = 1.8;
+        this.equipPickMode = false;
+        this.saveGame();
+      }
+      return;
+    }
+
+    if (dir === 'up' || dir === 'down') {
+      this.equipSlotIndex = 1 - this.equipSlotIndex;
+      this.audio.playCursor();
+    } else if (this.input.justPressed('cancel')) {
+      this.audio.playCancel();
+      this.pauseSub = null;
+    } else if (this.input.justPressed('confirm')) {
+      this.audio.playConfirm();
+      this.equipPickMode = true;
+      const curId = this.equipSlotIndex === 0
+        ? this.player.equipment.weapon.id
+        : this.player.equipment.armor.id;
+      const idx = list.indexOf(curId);
+      this.equipPickIndex = idx >= 0 ? idx : 0;
+    }
+  }
+
+  updatePauseSettings(dir) {
+    const rows = 6;
+    if (dir === 'up') {
+      this.settingsIndex = (this.settingsIndex + rows - 1) % rows;
+      this.audio.playCursor();
+      return;
+    }
+    if (dir === 'down') {
+      this.settingsIndex = (this.settingsIndex + 1) % rows;
+      this.audio.playCursor();
+      return;
+    }
+    if (this.input.justPressed('cancel')) {
+      this.audio.playCancel();
+      if (this.settingsReturnMode === 'title') {
         this.mode = 'title';
       } else {
-        this.audio.playConfirm();
+        this.pauseSub = null;
+      }
+      return;
+    }
+
+    const step = dir === 'left' ? -1 : (dir === 'right' || this.input.justPressed('confirm') ? 1 : 0);
+    if (!step) return;
+
+    if (this.settingsIndex === 0) {
+      const modes = ['auto', 'on', 'off'];
+      const cur = modes.indexOf(this.settings.touchMode);
+      this.settings.touchMode = modes[(cur + step + modes.length) % modes.length];
+      this.input.usingGamepad = false;
+      this.applySettings();
+      this.saveSettings();
+      this.audio.playCursor();
+    } else if (this.settingsIndex === 1) {
+      let pct = Math.round(this.settings.touchOpacity * 100);
+      if (dir === 'left') pct = Math.max(10, pct - 10);
+      else if (dir === 'right') pct = Math.min(100, pct + 10);
+      else pct = pct >= 100 ? 10 : pct + 10;
+      this.settings.touchOpacity = pct / 100;
+      this.applySettings();
+      this.saveSettings();
+      this.audio.playCursor();
+    } else if (this.settingsIndex === 2) {
+      this.settings.muted = !this.settings.muted;
+      this.applySettings();
+      this.saveSettings();
+      if (!this.settings.muted) this.audio.playConfirm();
+    } else if (this.settingsIndex === 3) {
+      this.settings.haptics = !this.settings.haptics;
+      this.applySettings();
+      this.saveSettings();
+      this.audio.playCursor();
+      if (this.settings.haptics) this.input._vibrate(14);
+    } else if (this.settingsIndex === 4) {
+      this.settings.loadingSpeed = this.settings.loadingSpeed === 'normal' ? 'fast' : 'normal';
+      this.saveSettings();
+      this.audio.playCursor();
+    } else if (this.settingsIndex === 5 && this.input.justPressed('confirm')) {
+      this.audio.playConfirm();
+      if (this.settingsReturnMode === 'title') {
+        this.mode = 'title';
+      } else {
+        this.pauseSub = null;
       }
     }
   }
@@ -3177,6 +3909,11 @@ class Game {
   render() {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, NATIVE_WIDTH, NATIVE_HEIGHT);
+
+    if (this.mode === 'loading') {
+      this.renderLoading(ctx);
+      return;
+    }
 
     if (this.mode === 'title') {
       this.renderTitle(ctx);
@@ -3204,15 +3941,45 @@ class Game {
     } else if (this.mode === 'pause') {
       this.renderPause(ctx);
     } else if (this.mode === 'transition') {
-      const p = 1 - Math.max(0, this.transitionTimer / 0.65);
+      const p = 1 - Math.max(0, this.transitionTimer / 0.55);
       const flash = Math.abs(Math.sin(p * Math.PI * 3));
       ctx.fillStyle = `rgba(255, 240, 175, ${(0.25 + flash * 0.7).toFixed(2)})`;
       ctx.fillRect(0, 0, NATIVE_WIDTH, NATIVE_HEIGHT);
     }
   }
 
+  renderLoading(ctx) {
+    const sky = ctx.createLinearGradient(0, 0, 0, NATIVE_HEIGHT);
+    sky.addColorStop(0, '#040718');
+    sky.addColorStop(0.6, '#0a1236');
+    sky.addColorStop(1, '#18143a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, NATIVE_WIDTH, NATIVE_HEIGHT);
+
+    for (const s of this.titleStars) {
+      const pulse = 0.35 + 0.65 * Math.abs(Math.sin(this.elapsed * 2 + s.phase));
+      ctx.fillStyle = `rgba(220, 232, 255, ${pulse.toFixed(2)})`;
+      ctx.fillRect(s.x, s.y, 1, 1);
+    }
+
+    // Pèlerin qui marche pendant le faux chargement
+    const walkFrame = Math.floor(this.elapsed * 5) % 2;
+    const walkX = Math.round(52 + this.loadingState.progress * 200);
+    SpriteBank.draw(ctx, `hero_right_${walkFrame}`, walkX, 72, 16, 16);
+
+    UI.drawWindow(ctx, 22, 92, 276, 62);
+    PixelFont.drawCentered(ctx, this.loadingState.label, 160, 102, '#f5d88a');
+    UI.drawBar(ctx, 42, 121, 236, 7, this.loadingState.progress, '#f2cf78', '#151c48');
+    const pct = Math.round(this.loadingState.progress * 100);
+    PixelFont.drawCentered(ctx, `Chargement... ${pct}%`, 160, 136, '#d8e4ff');
+
+    const tipLines = PixelFont.wrapText(this.loadingState.tip, 286);
+    for (let i = 0; i < tipLines.length && i < 2; i++) {
+      PixelFont.drawCentered(ctx, tipLines[i], 160, 184 + i * 12, '#99a8db');
+    }
+  }
+
   renderTitle(ctx) {
-    // Ciel étoilé crépusculaire bleu nuit profond
     const sky = ctx.createLinearGradient(0, 0, 0, NATIVE_HEIGHT);
     sky.addColorStop(0, '#040718');
     sky.addColorStop(0.55, '#0b143b');
@@ -3220,7 +3987,6 @@ class Game {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, NATIVE_WIDTH, NATIVE_HEIGHT);
 
-    // Étoiles scintillantes
     for (const s of this.titleStars) {
       const pulse = 0.4 + 0.6 * Math.abs(Math.sin(this.elapsed * 1.6 + s.phase));
       ctx.fillStyle = s.bright
@@ -3229,26 +3995,24 @@ class Game {
       ctx.fillRect(s.x, s.y, 1, 1);
     }
 
-    // Halo solaire / éclipse dorée centré au-dessus du titre
     const cx = 160;
-    const cy = 44;
-    const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, 48);
+    const cy = 42;
+    const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, 46);
     halo.addColorStop(0, 'rgba(255, 232, 150, 0.48)');
     halo.addColorStop(0.5, 'rgba(220, 170, 85, 0.18)');
     halo.addColorStop(1, 'rgba(10, 15, 45, 0)');
     ctx.fillStyle = halo;
-    ctx.fillRect(cx - 52, cy - 52, 104, 104);
+    ctx.fillRect(cx - 50, cy - 50, 100, 100);
 
     ctx.fillStyle = '#f5d88a';
     ctx.beginPath();
-    ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 15, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#070c26';
     ctx.beginPath();
-    ctx.arc(cx + 4, cy - 2, 12, 0, Math.PI * 2);
+    ctx.arc(cx + 4, cy - 2, 11, 0, Math.PI * 2);
     ctx.fill();
 
-    // Silhouette d'arches anciennes au bas du ciel
     ctx.fillStyle = '#070a1c';
     ctx.fillRect(0, 210, NATIVE_WIDTH, 30);
     ctx.fillRect(18, 186, 12, 26);
@@ -3256,27 +4020,24 @@ class Game {
     ctx.fillRect(256, 190, 10, 22);
     ctx.fillRect(288, 184, 14, 28);
 
-    // Titre en lettres dorées pâles
-    PixelFont.drawTitleGold(ctx, 'Echoes of Solaria', 160, 72, 2);
-    PixelFont.drawCentered(ctx, 'Les astres s\'effacent sous l\'Éclipse', 160, 102, '#cfd8ff');
+    PixelFont.drawTitleGold(ctx, 'Echoes of Solaria', 160, 68, 2);
+    PixelFont.drawCentered(ctx, 'Les astres s\'effacent sous l\'Éclipse', 160, 96, '#cfd8ff');
 
-    if (this.hasSave) {
-      UI.drawWindow(ctx, 88, 126, 144, 52);
-      const opts = ['Continuer', 'Nouvelle quête'];
-      for (let i = 0; i < opts.length; i++) {
-        const y = 138 + i * 16;
-        const sel = i === this.titleIndex;
-        if (sel) PixelFont.drawText(ctx, '▸', 102, y, '#f5d88a');
-        PixelFont.drawText(ctx, opts[i], 114, y, sel ? '#f5d88a' : '#ffffff');
-      }
-      if (Math.floor(this.elapsed * 2.4) % 2 === 0) {
-        PixelFont.drawCentered(ctx, 'Appuyez sur A ou Entrée', 160, 190, '#f5d88a');
-      }
-    } else if (Math.floor(this.elapsed * 2.4) % 2 === 0) {
-      PixelFont.drawCentered(ctx, 'Appuyez sur A ou Entrée', 160, 152, '#f5d88a');
+    const opts = this.getTitleOptions();
+    const boxH = 18 + opts.length * 16;
+    UI.drawWindow(ctx, 84, 118, 152, boxH);
+    for (let i = 0; i < opts.length; i++) {
+      const y = 128 + i * 16;
+      const sel = i === this.titleIndex;
+      if (sel) PixelFont.drawText(ctx, '▸', 98, y, '#f5d88a');
+      PixelFont.drawText(ctx, opts[i], 110, y, sel ? '#f5d88a' : '#ffffff');
     }
 
-    PixelFont.drawCentered(ctx, 'RG 406V 4:3  •  Clavier & Manette', 160, 224, '#8d9bd6');
+    if (Math.floor(this.elapsed * 2.4) % 2 === 0) {
+      PixelFont.drawCentered(ctx, 'Appuyez sur A ou Entrée', 160, 126 + boxH, '#f5d88a');
+    }
+
+    PixelFont.drawCentered(ctx, 'Mobile & RG 406V  •  SELECT: Paramètres', 160, 224, '#8d9bd6');
   }
 
   renderExplore(ctx) {
@@ -3284,7 +4045,6 @@ class Game {
     const cy = Math.round(this.camY);
 
     if (this.mode === 'prologue') {
-      // Fond étoilé doux pendant les 4 phrases d'ouverture au-dessus du Cloître
       this.world.draw(ctx, cx, cy, this.elapsed, this.state);
       ctx.fillStyle = 'rgba(6, 8, 28, 0.56)';
       ctx.fillRect(0, 0, NATIVE_WIDTH, NATIVE_HEIGHT);
@@ -3293,134 +4053,263 @@ class Game {
 
     this.world.draw(ctx, cx, cy, this.elapsed, this.state);
 
-    // Dessin du Pèlerin
     const pFrame = this.player.moving ? (Math.floor(this.player.moveProgress * 4) % 2) : 0;
     const heroKey = `hero_${this.player.dir}_${pFrame}`;
     SpriteBank.draw(ctx, heroKey, Math.round(this.player.px) - cx, Math.round(this.player.py) - cy, 16, 16);
 
     this.world.drawAtmosphere(ctx, cx, cy, this.elapsed, this.state, this.player);
 
-    // Bannière de zone temporaire
     if (this.mode === 'explore' && this.zoneBannerTimer > 0) {
       UI.drawZoneBanner(ctx, this.currentZone, Math.min(1, this.zoneBannerTimer));
     }
 
-    // Discret bandeau PV/PM en bas à droite pendant l'exploration
     if (this.mode === 'explore') {
       UI.drawWindow(ctx, 208, 212, 106, 22);
       PixelFont.drawText(ctx, `PV ${String(this.player.hp).padStart(2, ' ')}  PM ${String(this.player.mp).padStart(2, ' ')}`, 216, 218, '#e8eeff');
     }
   }
 
+  formatTime(sec) {
+    const total = Math.max(0, Math.floor(sec));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
   renderPause(ctx) {
-    ctx.fillStyle = 'rgba(0, 0, 12, 0.55)';
+    if (this.settingsReturnMode === 'title') {
+      this.renderTitle(ctx);
+    }
+    ctx.fillStyle = 'rgba(0, 0, 14, 0.72)';
     ctx.fillRect(0, 0, NATIVE_WIDTH, NATIVE_HEIGHT);
 
-    // Colonne gauche : Menu & Résumé
-    UI.drawWindow(ctx, 8, 8, 96, 118);
-    const tabs = [
-      'Statut',
-      'Équipement',
-      'Sac',
-      this.audio.muted ? 'Son: Muet' : 'Son: Actif',
-      'Sauver',
-      'Titre'
-    ];
-    for (let i = 0; i < tabs.length; i++) {
-      const y = 17 + i * 17;
-      const sel = i === this.pauseTab && !this.pauseInSubBag;
-      if (sel) PixelFont.drawText(ctx, '▸', 15, y, '#f5d88a');
-      PixelFont.drawText(ctx, tabs[i], 24, y, sel ? '#f5d88a' : '#ffffff');
-    }
-
-    // Résumé zone & contrôles en bas à gauche
-    UI.drawWindow(ctx, 8, 130, 96, 102);
-    PixelFont.drawText(ctx, 'Zone :', 15, 137, '#9be8ff');
-    const zLines = PixelFont.wrapText(this.currentZone, 84);
-    for (let i = 0; i < zLines.length && i < 3; i++) {
-      PixelFont.drawText(ctx, zLines[i], 15, 148 + i * 10, '#ffffff');
-    }
-    PixelFont.drawText(ctx, `Combats: ${this.state.battlesWon}`, 15, 182, '#cfd8ff');
-    PixelFont.drawText(ctx, this.state.bossDefeated ? 'Aube : Éveillée' : 'Éclipse active', 15, 195, this.state.bossDefeated ? '#f5d88a' : '#b7a8e8');
-    PixelFont.drawText(ctx, 'B / Start:Ret', 15, 214, '#8d9bd6');
-
-    // Panneau droit principal
-    UI.drawWindow(ctx, 108, 8, 204, 224);
-
-    if (this.pauseTab === 0 || this.pauseTab >= 3) {
-      SpriteBank.draw(ctx, 'battle_hero_idle', 118, 18, 28, 28);
-      PixelFont.drawText(ctx, this.player.name, 152, 20, '#f5d88a');
-      PixelFont.drawText(ctx, `Niveau ${this.player.level}`, 152, 33, '#ffffff');
-
-      PixelFont.drawText(ctx, `PV : ${this.player.hp} / ${this.player.maxHp}`, 120, 56, '#b5f8c8');
-      UI.drawBar(ctx, 120, 68, 178, 5, this.player.hp / this.player.maxHp, '#5ce082');
-
-      PixelFont.drawText(ctx, `PM : ${this.player.mp} / ${this.player.maxMp}`, 120, 80, '#9be8ff');
-      UI.drawBar(ctx, 120, 92, 178, 5, this.player.mp / this.player.maxMp, '#5cc8ff');
-
-      PixelFont.drawText(ctx, `ATQ : ${this.player.totalAtk}`, 120, 108, '#ffffff');
-      PixelFont.drawText(ctx, `DEF : ${this.player.totalDef}`, 214, 108, '#ffffff');
-      PixelFont.drawText(ctx, `MAG : ${this.player.mag}`, 120, 122, '#ffffff');
-      PixelFont.drawText(ctx, `XP  : ${this.player.xp}/${this.player.nextXp}`, 120, 136, '#f5d88a');
-
-      ctx.fillStyle = '#5f74c8';
-      ctx.fillRect(118, 154, 184, 1);
-      PixelFont.drawText(ctx, 'Sorts appris :', 118, 162, '#9be8ff');
-      PixelFont.drawText(ctx, '• Éclat d\'Astre (5 PM)', 118, 176, '#ffffff');
-      PixelFont.drawText(ctx, '• Rosée d\'Aube  (6 PM)', 118, 189, '#ffffff');
-      PixelFont.drawText(ctx, '• Manteau d\'Aurore (4 PM)', 118, 202, '#ffffff');
-    } else if (this.pauseTab === 1) {
-      PixelFont.drawText(ctx, 'Équipement du Pèlerin', 120, 18, '#f5d88a');
-      ctx.fillStyle = '#5f74c8';
-      ctx.fillRect(118, 31, 184, 1);
-
-      const w = this.player.equipment.weapon;
-      PixelFont.drawText(ctx, 'Arme :', 120, 42, '#9be8ff');
-      PixelFont.drawText(ctx, `${w.name}  (ATQ +${w.atk})`, 120, 55, '#ffffff');
-      PixelFont.drawText(ctx, w.desc[0], 128, 69, '#f5e6ba');
-      PixelFont.drawText(ctx, w.desc[1], 128, 81, '#cfd8ff');
-
-      const a = this.player.equipment.armor;
-      PixelFont.drawText(ctx, 'Armure :', 120, 108, '#9be8ff');
-      PixelFont.drawText(ctx, `${a.name}  (DEF +${a.def})`, 120, 121, '#ffffff');
-      PixelFont.drawText(ctx, a.desc[0], 128, 135, '#f5e6ba');
-      PixelFont.drawText(ctx, a.desc[1], 128, 147, '#cfd8ff');
-
-      ctx.fillStyle = '#5f74c8';
-      ctx.fillRect(118, 172, 184, 1);
-      PixelFont.drawText(ctx, `ATQ Totale : ${this.player.totalAtk}`, 120, 184, '#ffffff');
-      PixelFont.drawText(ctx, `DEF Totale : ${this.player.totalDef}`, 120, 198, '#ffffff');
-    } else if (this.pauseTab === 2) {
-      PixelFont.drawText(ctx, 'Sac de voyage', 120, 18, '#f5d88a');
-      ctx.fillStyle = '#5f74c8';
-      ctx.fillRect(118, 31, 184, 1);
-
-      const ids = ['fiole', 'larme'];
-      for (let i = 0; i < ids.length; i++) {
-        const item = DATA.items[ids[i]];
-        const qty = this.player.inventory[ids[i]] || 0;
-        const y = 44 + i * 24;
-        const active = this.pauseInSubBag && this.pauseBagIndex === i;
-        if (active) PixelFont.drawText(ctx, '▸', 118, y, '#f5d88a');
-        PixelFont.drawText(ctx, `${item.name}`, 128, y, active ? '#f5d88a' : '#ffffff');
-        PixelFont.drawText(ctx, `x${qty}`, 276, y, qty > 0 ? '#9be8ff' : '#656c96');
-      }
-
-      const selItem = DATA.items[ids[this.pauseInSubBag ? this.pauseBagIndex : 0]];
-      ctx.fillStyle = '#5f74c8';
-      ctx.fillRect(118, 110, 184, 1);
-      PixelFont.drawText(ctx, selItem.desc[0], 120, 120, '#f5e6ba');
-      PixelFont.drawText(ctx, selItem.desc[1], 120, 134, '#ffffff');
-
-      PixelFont.drawText(ctx, `PV : ${this.player.hp}/${this.player.maxHp}`, 120, 162, '#b5f8c8');
-      PixelFont.drawText(ctx, `PM : ${this.player.mp}/${this.player.maxMp}`, 120, 176, '#9be8ff');
-      PixelFont.drawText(ctx, this.pauseInSubBag ? 'A:Utiliser  B:Retour' : 'A:Choisir un objet', 120, 204, '#8d9bd6');
+    if (this.pauseSub === 'items') {
+      this.renderPauseItems(ctx);
+    } else if (this.pauseSub === 'magic') {
+      this.renderPauseMagic(ctx);
+    } else if (this.pauseSub === 'equip') {
+      this.renderPauseEquip(ctx);
+    } else if (this.pauseSub === 'status') {
+      this.renderPauseStatus(ctx);
+    } else if (this.pauseSub === 'settings') {
+      this.renderPauseSettings(ctx);
+    } else {
+      this.renderPauseRoot(ctx);
     }
 
     if (this.pauseNoticeTimer > 0 && this.pauseNotice) {
-      UI.drawWindow(ctx, 118, 206, 184, 22);
-      PixelFont.drawCentered(ctx, this.pauseNotice, 210, 212, '#f5d88a');
+      UI.drawWindow(ctx, 44, 206, 232, 24);
+      PixelFont.drawCentered(ctx, this.pauseNotice, 160, 213, '#f5d88a');
     }
+  }
+
+  renderPauseRoot(ctx) {
+    // Fiche héros FF en haut à gauche
+    UI.drawWindow(ctx, 6, 6, 204, 154);
+    SpriteBank.draw(ctx, 'battle_hero_idle', 14, 16, 28, 28);
+    PixelFont.drawText(ctx, this.player.name, 48, 17, '#f5d88a');
+    PixelFont.drawText(ctx, `Nv.${this.player.level}`, 172, 17, '#ffffff');
+    PixelFont.drawText(ctx, `XP ${this.player.xp}/${this.player.nextXp}`, 48, 30, '#d8e4ff');
+
+    PixelFont.drawText(ctx, `PV ${String(this.player.hp).padStart(2, ' ')}/${this.player.maxHp}`, 16, 52, '#b5f8c8');
+    UI.drawBar(ctx, 84, 54, 114, 5, this.player.hp / this.player.maxHp, '#5ce082');
+
+    PixelFont.drawText(ctx, `PM ${String(this.player.mp).padStart(2, ' ')}/${this.player.maxMp}`, 16, 67, '#9be8ff');
+    UI.drawBar(ctx, 84, 69, 114, 5, this.player.mp / this.player.maxMp, '#5cc8ff');
+
+    PixelFont.drawText(ctx, `ATQ ${this.player.totalAtk}  DEF ${this.player.totalDef}  MAG ${this.player.totalMag}`, 16, 86, '#ffffff');
+    ctx.fillStyle = '#5f74c8';
+    ctx.fillRect(14, 102, 188, 1);
+    PixelFont.drawText(ctx, `Arme : ${this.player.equipment.weapon.name}`, 16, 110, '#f5e6ba');
+    PixelFont.drawText(ctx, `Arm. : ${this.player.equipment.armor.name}`, 16, 125, '#cfd8ff');
+    PixelFont.drawText(ctx, 'A:Ouvrir   B / Start:Fermer', 16, 142, '#8d9bd6');
+
+    // Résumé monde en bas à gauche
+    UI.drawWindow(ctx, 6, 164, 204, 70);
+    PixelFont.drawText(ctx, this.currentZone, 14, 173, '#9be8ff');
+    PixelFont.drawText(ctx, `Temps : ${this.formatTime(this.player.playTimeSec)}  Combats : ${this.state.battlesWon}`, 14, 190, '#ffffff');
+    const openedCount = this.world.chests.filter((c) => c.opened).length;
+    PixelFont.drawText(ctx, `Coffres : ${openedCount}/${this.world.chests.length}`, 14, 207, '#f5d88a');
+    PixelFont.drawText(ctx, this.state.bossDefeated ? 'Aube : Éveillée' : 'Éclipse active', 112, 207, this.state.bossDefeated ? '#9cffb4' : '#b7a8e8');
+
+    // Colonne de commandes FF à droite
+    UI.drawWindow(ctx, 214, 6, 100, 228);
+    for (let i = 0; i < this.pauseCmds.length; i++) {
+      const y = 20 + i * 26;
+      const sel = i === this.pauseTab;
+      if (sel) PixelFont.drawText(ctx, '▸', 222, y, '#f5d88a');
+      PixelFont.drawText(ctx, this.pauseCmds[i], 232, y, sel ? '#f5d88a' : '#ffffff');
+    }
+    PixelFont.drawText(ctx, 'SELECT:Opts', 224, 214, '#8d9bd6');
+  }
+
+  renderPauseItems(ctx) {
+    UI.drawWindow(ctx, 6, 6, 308, 26);
+    PixelFont.drawText(ctx, 'Objets', 16, 14, '#f5d88a');
+    PixelFont.drawText(ctx, `PV ${this.player.hp}/${this.player.maxHp}  PM ${this.player.mp}/${this.player.maxMp}`, 172, 14, '#b5f8c8');
+
+    UI.drawWindow(ctx, 6, 36, 308, 126);
+    const ids = ['fiole', 'larme', 'elixir'];
+    for (let i = 0; i < ids.length; i++) {
+      const item = DATA.items[ids[i]];
+      const qty = this.player.inventory[ids[i]] || 0;
+      const y = 50 + i * 28;
+      const sel = i === this.pauseItemIndex;
+      if (sel) PixelFont.drawText(ctx, '▸', 18, y, '#f5d88a');
+      PixelFont.drawText(ctx, item.name, 30, y, qty > 0 ? (sel ? '#f5d88a' : '#ffffff') : '#656c96');
+      PixelFont.drawText(ctx, `x${qty}`, 278, y, qty > 0 ? '#9be8ff' : '#656c96');
+    }
+
+    const active = DATA.items[ids[this.pauseItemIndex]];
+    UI.drawWindow(ctx, 6, 166, 308, 68);
+    PixelFont.drawText(ctx, active.desc[0], 18, 177, '#f5e6ba');
+    PixelFont.drawText(ctx, active.desc[1], 18, 191, '#ffffff');
+    PixelFont.drawText(ctx, 'A : Utiliser   B : Retour', 18, 212, '#8d9bd6');
+  }
+
+  renderPauseMagic(ctx) {
+    UI.drawWindow(ctx, 6, 6, 308, 26);
+    PixelFont.drawText(ctx, 'Magie du Pèlerin', 16, 14, '#f5d88a');
+    PixelFont.drawText(ctx, `PM ${this.player.mp}/${this.player.maxMp}`, 236, 14, '#9be8ff');
+
+    UI.drawWindow(ctx, 6, 36, 308, 126);
+    for (let i = 0; i < DATA.spells.length; i++) {
+      const sp = DATA.spells[i];
+      const y = 50 + i * 28;
+      const sel = i === this.pauseMagicIndex;
+      const usableHere = sp.id === 'rosee' && this.player.mp >= sp.cost;
+      if (sel) PixelFont.drawText(ctx, '▸', 18, y, '#f5d88a');
+      PixelFont.drawText(ctx, sp.name, 30, y, sel ? '#f5d88a' : (usableHere ? '#ffffff' : '#aeb9e6'));
+      PixelFont.drawText(ctx, `${sp.cost} PM`, 262, y, this.player.mp >= sp.cost ? '#9be8ff' : '#656c96');
+    }
+
+    const active = DATA.spells[this.pauseMagicIndex];
+    UI.drawWindow(ctx, 6, 166, 308, 68);
+    PixelFont.drawText(ctx, active.desc[0], 18, 177, '#f5e6ba');
+    PixelFont.drawText(ctx, active.desc[1], 18, 191, '#ffffff');
+    PixelFont.drawText(ctx, active.id === 'rosee' ? 'A : Lancer Rosée d\'Aube   B : Retour' : 'Utilisable en combat   B : Retour', 18, 212, '#8d9bd6');
+  }
+
+  renderPauseEquip(ctx) {
+    UI.drawWindow(ctx, 6, 6, 308, 52);
+    const w = this.player.equipment.weapon;
+    const a = this.player.equipment.armor;
+    if (!this.equipPickMode && this.equipSlotIndex === 0) PixelFont.drawText(ctx, '▸', 14, 16, '#f5d88a');
+    PixelFont.drawText(ctx, `Arme   : ${w.name}`, 24, 16, this.equipSlotIndex === 0 ? '#f5d88a' : '#ffffff');
+    PixelFont.drawText(ctx, `ATQ +${w.atk}`, 248, 16, '#9be8ff');
+
+    if (!this.equipPickMode && this.equipSlotIndex === 1) PixelFont.drawText(ctx, '▸', 14, 34, '#f5d88a');
+    PixelFont.drawText(ctx, `Armure : ${a.name}`, 24, 34, this.equipSlotIndex === 1 ? '#f5d88a' : '#ffffff');
+    PixelFont.drawText(ctx, `DEF +${a.def}`, 248, 34, '#9be8ff');
+
+    // Liste d'équipement possédé à gauche
+    UI.drawWindow(ctx, 6, 62, 178, 104);
+    const list = this.equipSlotIndex === 0 ? this.player.ownedWeapons : this.player.ownedArmors;
+    const dict = this.equipSlotIndex === 0 ? DATA.equipment.weapons : DATA.equipment.armors;
+    const equippedId = this.equipSlotIndex === 0 ? w.id : a.id;
+
+    for (let i = 0; i < list.length; i++) {
+      const item = dict[list[i]];
+      const y = 74 + i * 20;
+      const sel = this.equipPickMode && i === this.equipPickIndex;
+      if (sel) PixelFont.drawText(ctx, '▸', 14, y, '#f5d88a');
+      const tag = item.id === equippedId ? '• ' : '';
+      PixelFont.drawText(ctx, `${tag}${item.name}`, 24, y, sel ? '#f5d88a' : '#ffffff');
+    }
+
+    // Prévisualisation des stats à droite (avec flèche →)
+    UI.drawWindow(ctx, 188, 62, 126, 104);
+    const candId = list[this.equipPickMode ? this.equipPickIndex : Math.max(0, list.indexOf(equippedId))];
+    const cand = dict[candId];
+    const nextAtk = this.equipSlotIndex === 0 ? this.player.baseAtk + cand.atk : this.player.totalAtk;
+    const nextDef = this.equipSlotIndex === 1 ? this.player.baseDef + cand.def : this.player.totalDef;
+    const nextMag = this.equipSlotIndex === 0 ? this.player.mag + (cand.mag || 0) : this.player.totalMag;
+
+    const drawStatDiff = (label, cur, nxt, y) => {
+      const col = nxt > cur ? '#7effa0' : (nxt < cur ? '#ff8c8c' : '#ffffff');
+      PixelFont.drawText(ctx, `${label} ${String(cur).padStart(2, ' ')} → ${String(nxt).padStart(2, ' ')}`, 198, y, col);
+    };
+    PixelFont.drawText(ctx, 'Aperçu stats', 198, 72, '#9be8ff');
+    drawStatDiff('ATQ', this.player.totalAtk, nextAtk, 94);
+    drawStatDiff('DEF', this.player.totalDef, nextDef, 114);
+    drawStatDiff('MAG', this.player.totalMag, nextMag, 134);
+
+    // Description en bas
+    UI.drawWindow(ctx, 6, 170, 308, 64);
+    PixelFont.drawText(ctx, cand.desc[0], 18, 180, '#f5e6ba');
+    PixelFont.drawText(ctx, cand.desc[1], 18, 194, '#ffffff');
+    PixelFont.drawText(ctx, this.equipPickMode ? 'A : Équiper   B : Annuler' : 'A : Changer   B : Retour', 18, 214, '#8d9bd6');
+  }
+
+  renderPauseStatus(ctx) {
+    UI.drawWindow(ctx, 6, 6, 308, 228);
+    SpriteBank.draw(ctx, 'battle_hero_idle', 18, 18, 28, 28);
+    PixelFont.drawText(ctx, this.player.name, 54, 18, '#f5d88a');
+    PixelFont.drawText(ctx, `Niveau ${this.player.level}`, 54, 32, '#ffffff');
+    PixelFont.drawText(ctx, `Temps ${this.formatTime(this.player.playTimeSec)}`, 216, 18, '#9be8ff');
+
+    PixelFont.drawText(ctx, `PV : ${this.player.hp} / ${this.player.maxHp}`, 18, 56, '#b5f8c8');
+    UI.drawBar(ctx, 136, 58, 162, 5, this.player.hp / this.player.maxHp, '#5ce082');
+
+    PixelFont.drawText(ctx, `PM : ${this.player.mp} / ${this.player.maxMp}`, 18, 72, '#9be8ff');
+    UI.drawBar(ctx, 136, 74, 162, 5, this.player.mp / this.player.maxMp, '#5cc8ff');
+
+    PixelFont.drawText(ctx, `XP : ${this.player.xp} / ${this.player.nextXp}`, 18, 88, '#f5d88a');
+    UI.drawBar(ctx, 136, 90, 162, 5, this.player.xp / this.player.nextXp, '#f2cf78');
+
+    ctx.fillStyle = '#5f74c8';
+    ctx.fillRect(16, 106, 288, 1);
+
+    const w = this.player.equipment.weapon;
+    const a = this.player.equipment.armor;
+    PixelFont.drawText(ctx, `ATQ : ${this.player.totalAtk} (${this.player.baseAtk}+${w.atk})`, 18, 114, '#ffffff');
+    PixelFont.drawText(ctx, `DEF : ${this.player.totalDef} (${this.player.baseDef}+${a.def})`, 164, 114, '#ffffff');
+    PixelFont.drawText(ctx, `MAG : ${this.player.totalMag}`, 18, 129, '#ffffff');
+    PixelFont.drawText(ctx, `Combats : ${this.state.battlesWon}`, 164, 129, '#cfd8ff');
+
+    ctx.fillStyle = '#5f74c8';
+    ctx.fillRect(16, 146, 288, 1);
+    PixelFont.drawText(ctx, 'Sorts maîtrisés :', 18, 154, '#9be8ff');
+    PixelFont.drawText(ctx, '• Éclat d\'Astre (5 PM)  • Rosée d\'Aube (6 PM)', 18, 169, '#ffffff');
+    PixelFont.drawText(ctx, '• Manteau d\'Aurore (4 PM)', 18, 183, '#ffffff');
+    PixelFont.drawText(ctx, 'A ou B : Retour', 18, 212, '#8d9bd6');
+  }
+
+  renderPauseSettings(ctx) {
+    UI.drawWindow(ctx, 6, 6, 308, 228);
+    PixelFont.drawText(ctx, 'Paramètres & Contrôles Mobile', 18, 16, '#f5d88a');
+    ctx.fillStyle = '#5f74c8';
+    ctx.fillRect(16, 30, 288, 1);
+
+    const modeLabels = { auto: 'Auto', on: 'Actif', off: 'Masqué' };
+    const pct = Math.round(this.settings.touchOpacity * 100);
+    const items = [
+      { label: 'Pad Tactile', val: `< ${modeLabels[this.settings.touchMode]} >` },
+      { label: 'Opacité Pad', val: `< ${pct}% >`, bar: this.settings.touchOpacity },
+      { label: 'Audio Chiptune', val: `< ${this.settings.muted ? 'Muet' : 'Actif'} >` },
+      { label: 'Vibrations', val: `< ${this.settings.haptics ? 'Oui' : 'Non'} >` },
+      { label: 'Chargements', val: `< ${this.settings.loadingSpeed === 'normal' ? 'Normal' : 'Rapide'} >` },
+      { label: 'Retour', val: '' }
+    ];
+
+    for (let i = 0; i < items.length; i++) {
+      const y = 44 + i * 24;
+      const sel = i === this.settingsIndex;
+      if (sel) PixelFont.drawText(ctx, '▸', 18, y, '#f5d88a');
+      PixelFont.drawText(ctx, items[i].label, 30, y, sel ? '#f5d88a' : '#ffffff');
+      if (items[i].val) {
+        const vw = PixelFont.measure(items[i].val);
+        PixelFont.drawText(ctx, items[i].val, 298 - vw, y, sel ? '#9be8ff' : '#d8e4ff');
+      }
+      if (typeof items[i].bar === 'number') {
+        UI.drawBar(ctx, 146, y + 3, 76, 4, items[i].bar, '#f2cf78', '#151c48');
+      }
+    }
+
+    ctx.fillStyle = '#5f74c8';
+    ctx.fillRect(16, 192, 288, 1);
+    PixelFont.drawText(ctx, 'Gauche/Droite : Régler l\'opacité en direct', 18, 200, '#b8c4f0');
+    PixelFont.drawText(ctx, 'A : Valider   B / SELECT : Fermer', 18, 214, '#8d9bd6');
   }
 
   renderEnding(ctx) {
@@ -3431,7 +4320,6 @@ class Game {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, NATIVE_WIDTH, NATIVE_HEIGHT);
 
-    // Soleil d'aube retrouvée
     ctx.fillStyle = '#fff3bf';
     ctx.beginPath();
     ctx.arc(160, 58, 20, 0, Math.PI * 2);
@@ -3456,5 +4344,6 @@ window.addEventListener('DOMContentLoaded', () => {
   if (!canvas) return;
   const game = new Game(canvas);
   window.__ECHOES_OF_SOLARIA__ = game;
+  game.startBoot();
   game.start();
 });

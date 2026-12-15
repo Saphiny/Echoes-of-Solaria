@@ -1,27 +1,36 @@
 # Echoes of Solaria
 
-Mini JRPG 16-bit au tour par tour (style *Final Fantasy I–IV*), pensé et calibré en **320×240 pixel-perfect** (ratio 4:3 exact, mise à l'échelle entière ×3 pour l'écran **960×720** de l'**Anbernic RG 406V** sous Android).
+Mini JRPG 16-bit au tour par tour (style *Final Fantasy I–IV*), pensé et calibré en **320×240 pixel-perfect** (ratio 4:3 exact, mise à l'échelle entière ×3 pour l'écran **960×720** de l'**Anbernic RG 406V** et jouable sur smartphone en mode portrait façon Game Boy ou paysage).
 
 **Déploiement GitHub Pages :** `https://saphiny.github.io/Echoes-of-Solaria/`
 
 ---
 
-## 1. Commandes (RG 406V & Clavier)
+## 1. Commandes (Mobile Tactile Game Boy, RG 406V & Clavier)
 
-| Action | Manette RG 406V (Gamepad API) | Clavier |
-| --- | --- | --- |
-| Déplacement / Navigation menus | Croix directionnelle (D-Pad) ou Stick gauche | Flèches ou `Z` `Q` `S` `D` |
-| Interagir / Confirmer | Bouton Sud (`A` / bouton `0`) | `Entrée` ou `Espace` |
-| Annuler / Retour | Bouton Est (`B` / bouton `1`) | `Échap`, `Retour arrière` ou `X` |
-| Menu Pause | `Start` (bouton `9`) ou Bouton Nord (bouton `3`) | `Échap` ou `M` |
+| Action | Mobile Tactile (Game Boy) | Manette RG 406V (Gamepad API) | Clavier |
+| --- | --- | --- | --- |
+| Déplacement / Menus | Joystick tactile gauche | D-Pad ou Stick gauche | Flèches ou `Z` `Q` `S` `D` |
+| Valider / Interagir | Bouton `A` | Bouton Sud (`0`) | `Entrée` ou `Espace` |
+| Annuler / Retour | Bouton `B` | Bouton Est (`1`) | `Échap`, `Retour arrière` ou `X` |
+| Menu complet FF | Bouton `START` | `Start` (`9`) ou Nord (`3`) | `Échap` ou `M` |
+| Paramètres / Scan | Bouton `SELECT` | `Select` (`8`) | `Tab` ou `Maj` |
 
-- Un anti-rebond directionnel de **160 ms** évite le défilement trop rapide dans les menus.
-- L'audio Web Audio API se débloque automatiquement dès la première pression de touche, de bouton de manette ou au toucher de l'écran.
-- La progression est sauvegardée automatiquement en local dans `localStorage`.
+### Mode Mobile & Transparence réglable
+- **Portrait (smartphone vertical) :** l'écran 4:3 reste net en haut et le joystick + boutons `A`, `B`, `START`, `SELECT` s'affichent dessous façon Game Boy.
+- **Paysage :** l'écran remplit la vue et les commandes tactiles flottent en transparence sur les bords.
+- **Dans `Paramètres` (via `SELECT`, l'écran-titre ou le menu `START`) :** réglez le **Pad Tactile** (`Auto` / `Actif` / `Masqué`), l'**Opacité Pad** en direct de **10% à 100%**, l'**Audio Chiptune**, les **Vibrations** et la vitesse des **Chargements** (`Normal` / `Rapide`). En mode `Auto`, le pad tactile s'affiche sur mobile/tablette et se masque automatiquement dès qu'une manette physique est utilisée.
 
 ---
 
-## 2. Injecter une planche de sprites PNG (`spritesheet.png`)
+## 2. Menu complet style Final Fantasy & Écrans de chargement
+
+- **Menu `START` :** `Objets` (*Fiole d'Aurore*, *Larme d'Éther*, *Élixir Solaire*), `Magie` (*Rosée d'Aube* utilisable hors combat), `Équipement` interchangeable avec aperçu en direct des stats (`Lame de Rosée`, `Épée d'Aurore`, `Tunique d'Astre`, `Mantelet Nacré`), `Statut`, `Paramètres`, `Sauver` et `Titre`.
+- **Écrans de chargement rétro :** transitions animées avec barre de progression et astuces au démarrage, au lancement de quête, lors des traversées de région, avant les combats et lors de la sauvegarde.
+
+---
+
+## 3. Injecter une planche de sprites PNG (`spritesheet.png`)
 
 Les graphismes procéduraux de repli sont dessinés automatiquement au démarrage sur des canvas hors-écran. Pour utiliser votre propre planche `spritesheet.png` :
 
@@ -39,27 +48,8 @@ Les graphismes procéduraux de repli sont dessinés automatiquement au démarrag
 
 ---
 
-## 3. Déploiement GitHub Pages & Installation sur Anbernic RG 406V
+## 4. Déploiement GitHub Pages & Installation PWA / APK
 
-### Déploiement sur GitHub Pages
-- Le dépôt contient `.nojekyll` à la racine ainsi que des chemins relatifs (`./`) dans `index.html`, `manifest.json` et `sw.js` pour fonctionner directement depuis le sous-chemin `/Echoes-of-Solaria/`.
-- Configuration GitHub Pages : **Settings → Pages → Deploy from a branch**, branche **`main`**, dossier **`/ (root)`**.
-- URL publique : `https://saphiny.github.io/Echoes-of-Solaria/`.
-
-### Installer la PWA hors-ligne sur la RG 406V
-1. Sur la **RG 406V**, ouvrez **Google Chrome** à l'adresse `https://saphiny.github.io/Echoes-of-Solaria/`.
-2. Touchez le menu `⋮` puis **Ajouter à l'écran d'accueil** / **Installer l'application**.
-3. Lancez l'icône **Solaria** depuis le lanceur Android : le jeu démarre en **plein écran paysage sans barre d'adresse**, avec support complet hors-ligne grâce à `manifest.json` et `sw.js`.
-
-### Option : Générer un fichier `.apk` Android natif
-
-- **Via PWABuilder (le plus rapide) :**
-  1. Rendez-vous sur `https://www.pwabuilder.com` avec l'URL `https://saphiny.github.io/Echoes-of-Solaria/`.
-  2. Cliquez sur **Package for stores → Android → Generate Package** pour télécharger un `.apk` signé prêt à copier et installer sur la RG 406V.
-- **Via Bubblewrap CLI (Google) :**
-  ```bash
-  npm i -g @bubblewrap/cli
-  bubblewrap init --manifest="https://saphiny.github.io/Echoes-of-Solaria/manifest.json"
-  bubblewrap build
-  ```
-  Installez ensuite `app-release-signed.apk` sur la console (`adb install app-release-signed.apk`).
+- Le dépôt inclut `.nojekyll`, `manifest.json` (`orientation: "any"`, `display: "fullscreen"`) et `sw.js` (`echoes-of-solaria-v2`).
+- **Installer sur smartphone / RG 406V :** ouvrez `https://saphiny.github.io/Echoes-of-Solaria/` dans Chrome, puis **Ajouter à l'écran d'accueil / Installer l'application** pour jouer hors-ligne sans barre de navigation.
+- **Convertir en APK :** utilisez **PWABuilder** (`https://www.pwabuilder.com`) ou **Bubblewrap** (`bubblewrap init --manifest="https://saphiny.github.io/Echoes-of-Solaria/manifest.json"` puis `bubblewrap build`).
