@@ -23,9 +23,13 @@ Mini JRPG 16-bit au tour par tour (style *Final Fantasy I–IV*), pensé et cali
 
 ---
 
-## 2. Menu complet style Final Fantasy & Écrans de chargement
+## 2. Menu complet style *Final Fantasy* & Écrans de chargement
 
-- **Menu `START` :** `Objets` (*Fiole d'Aurore*, *Larme d'Éther*, *Élixir Solaire*), `Magie` (*Rosée d'Aube* utilisable hors combat), `Équipement` interchangeable avec aperçu en direct des stats (`Lame de Rosée`, `Épée d'Aurore`, `Tunique d'Astre`, `Mantelet Nacré`), `Statut`, `Paramètres`, `Sauver` et `Titre`.
+- **Menu `START` (avec `Paramètres` tout en bas) :**
+  - **Objets** : *Fiole d'Aurore*, *Larme d'Éther*, *Élixir Solaire* utilisables hors combat.
+  - **Magie** : liste des sorts avec lancer de *Rosée d'Aube* hors combat.
+  - **Équipement (4 emplacements)** : `Arme`, `Armure`, **`Accessoire 1`** et **`Accessoire 2`** (gants, anneaux, colliers et broches comme *Anneau d'Ambre*, *Gants d'Aube*, *Collier du Zénith*, *Bague de Nacre*, *Broche d'Étoile*) avec échange et aperçu en direct des stats (`ATQ`, `DEF`, `MAG`, `PV`, `PM`).
+  - **Statut**, **Sauver** et **Paramètres** (tout en bas, contenant également l'option **Retour à l'écran titre**).
 - **Écrans de chargement rétro :** transitions animées avec barre de progression et astuces au démarrage, au lancement de quête, lors des traversées de région, avant les combats et lors de la sauvegarde.
 
 ---
@@ -50,6 +54,6 @@ Les graphismes procéduraux de repli sont dessinés automatiquement au démarrag
 
 ## 4. Déploiement GitHub Pages & Installation PWA / APK
 
-- Le dépôt inclut `.nojekyll`, `manifest.json` (`orientation: "any"`, `display: "fullscreen"`) et `sw.js` (`echoes-of-solaria-v2`).
+- Le dépôt inclut `.nojekyll`, `manifest.json` (`orientation: "any"`, `display: "fullscreen"`) et `sw.js` (`echoes-of-solaria-v3`).
 - **Installer sur smartphone / RG 406V :** ouvrez `https://saphiny.github.io/Echoes-of-Solaria/` dans Chrome, puis **Ajouter à l'écran d'accueil / Installer l'application** pour jouer hors-ligne sans barre de navigation.
 - **Convertir en APK :** utilisez **PWABuilder** (`https://www.pwabuilder.com`) ou **Bubblewrap** (`bubblewrap init --manifest="https://saphiny.github.io/Echoes-of-Solaria/manifest.json"` puis `bubblewrap build`).

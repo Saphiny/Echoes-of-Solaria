@@ -1765,6 +1765,63 @@ const DATA = {
         def: 6,
         desc: ['Tissage d\'aube.', 'Pare la nuit.']
       }
+    },
+    accessories: {
+      anneau_ambre: {
+        id: 'anneau_ambre',
+        type: 'Anneau',
+        name: 'Anneau d\'Ambre',
+        atk: 2,
+        def: 1,
+        mag: 0,
+        hp: 0,
+        mp: 0,
+        desc: ['Bague dorée.', 'Affûte l\'élan.']
+      },
+      gants_aube: {
+        id: 'gants_aube',
+        type: 'Gants',
+        name: 'Gants d\'Aube',
+        atk: 3,
+        def: 1,
+        mag: 0,
+        hp: 0,
+        mp: 0,
+        desc: ['Cuir céleste.', 'Frappe plus fort.']
+      },
+      collier_zenith: {
+        id: 'collier_zenith',
+        type: 'Collier',
+        name: 'Collier du Zénith',
+        atk: 0,
+        def: 0,
+        mag: 4,
+        hp: 0,
+        mp: 6,
+        desc: ['Pendentif clair.', 'Exalte la magie.']
+      },
+      bague_nacre: {
+        id: 'bague_nacre',
+        type: 'Anneau',
+        name: 'Bague de Nacre',
+        atk: 0,
+        def: 3,
+        mag: 0,
+        hp: 10,
+        mp: 0,
+        desc: ['Anneau d\'opale.', 'Protège le corps.']
+      },
+      broche_etoile: {
+        id: 'broche_etoile',
+        type: 'Broche',
+        name: 'Broche d\'Étoile',
+        atk: 2,
+        def: 2,
+        mag: 3,
+        hp: 0,
+        mp: 0,
+        desc: ['Astre discret.', 'Équilibre l\'âme.']
+      }
     }
   },
 
@@ -1860,20 +1917,24 @@ class Player {
     this.level = 1;
     this.xp = 0;
     this.nextXp = 30;
-    this.maxHp = 55;
-    this.hp = 55;
-    this.maxMp = 22;
-    this.mp = 22;
+    this.baseMaxHp = 55;
+    this.baseMaxMp = 22;
     this.baseAtk = 8;
     this.baseDef = 3;
     this.mag = 14;
 
     this.ownedWeapons = ['lame_rosee'];
     this.ownedArmors = ['tunique_astre'];
+    this.ownedAccessories = ['anneau_ambre', 'gants_aube'];
     this.equipment = {
       weapon: DATA.equipment.weapons.lame_rosee,
-      armor: DATA.equipment.armors.tunique_astre
+      armor: DATA.equipment.armors.tunique_astre,
+      accessory1: DATA.equipment.accessories.anneau_ambre,
+      accessory2: null
     };
+
+    this.hp = this.maxHp;
+    this.mp = this.maxMp;
 
     this.inventory = {
       fiole: 3,
@@ -1899,16 +1960,37 @@ class Player {
     this.stepCounter = 0;
   }
 
+  get maxHp() {
+    return this.baseMaxHp
+      + (this.equipment.accessory1?.hp || 0)
+      + (this.equipment.accessory2?.hp || 0);
+  }
+
+  get maxMp() {
+    return this.baseMaxMp
+      + (this.equipment.accessory1?.mp || 0)
+      + (this.equipment.accessory2?.mp || 0);
+  }
+
   get totalAtk() {
-    return this.baseAtk + (this.equipment.weapon ? this.equipment.weapon.atk : 0);
+    return this.baseAtk
+      + (this.equipment.weapon ? this.equipment.weapon.atk : 0)
+      + (this.equipment.accessory1?.atk || 0)
+      + (this.equipment.accessory2?.atk || 0);
   }
 
   get totalDef() {
-    return this.baseDef + (this.equipment.armor ? this.equipment.armor.def : 0);
+    return this.baseDef
+      + (this.equipment.armor ? this.equipment.armor.def : 0)
+      + (this.equipment.accessory1?.def || 0)
+      + (this.equipment.accessory2?.def || 0);
   }
 
   get totalMag() {
-    return this.mag + (this.equipment.weapon ? (this.equipment.weapon.mag || 0) : 0);
+    return this.mag
+      + (this.equipment.weapon ? (this.equipment.weapon.mag || 0) : 0)
+      + (this.equipment.accessory1?.mag || 0)
+      + (this.equipment.accessory2?.mag || 0);
   }
 
   unlockWeapon(id) {
@@ -1920,6 +2002,12 @@ class Player {
   unlockArmor(id) {
     if (DATA.equipment.armors[id] && !this.ownedArmors.includes(id)) {
       this.ownedArmors.push(id);
+    }
+  }
+
+  unlockAccessory(id) {
+    if (DATA.equipment.accessories[id] && !this.ownedAccessories.includes(id)) {
+      this.ownedAccessories.push(id);
     }
   }
 
@@ -1937,6 +2025,25 @@ class Player {
     return true;
   }
 
+  equipAccessory(slotNum, id) {
+    const slotKey = slotNum === 2 ? 'accessory2' : 'accessory1';
+    const otherKey = slotNum === 2 ? 'accessory1' : 'accessory2';
+    if (id === null) {
+      this.equipment[slotKey] = null;
+    } else {
+      const acc = DATA.equipment.accessories[id];
+      if (!acc || !this.ownedAccessories.includes(id)) return false;
+      // Échange propre si l'accessoire est déjà équipé dans l'autre emplacement
+      if (this.equipment[otherKey] && this.equipment[otherKey].id === id) {
+        this.equipment[otherKey] = this.equipment[slotKey];
+      }
+      this.equipment[slotKey] = acc;
+    }
+    this.hp = Math.min(this.hp, this.maxHp);
+    this.mp = Math.min(this.mp, this.maxMp);
+    return true;
+  }
+
   fullRestore() {
     this.hp = this.maxHp;
     this.mp = this.maxMp;
@@ -1949,8 +2056,8 @@ class Player {
       this.xp -= this.nextXp;
       this.level += 1;
       this.nextXp = Math.round(this.nextXp * 1.65);
-      this.maxHp += 13;
-      this.maxMp += 6;
+      this.baseMaxHp += 13;
+      this.baseMaxMp += 6;
       this.baseAtk += 3;
       this.baseDef += 2;
       this.mag += 3;
@@ -1986,6 +2093,8 @@ class Player {
       level: this.level,
       xp: this.xp,
       nextXp: this.nextXp,
+      baseMaxHp: this.baseMaxHp,
+      baseMaxMp: this.baseMaxMp,
       maxHp: this.maxHp,
       hp: this.hp,
       maxMp: this.maxMp,
@@ -1996,8 +2105,11 @@ class Player {
       inventory: { ...this.inventory },
       ownedWeapons: [...this.ownedWeapons],
       ownedArmors: [...this.ownedArmors],
+      ownedAccessories: [...this.ownedAccessories],
       weaponId: this.equipment.weapon ? this.equipment.weapon.id : 'lame_rosee',
       armorId: this.equipment.armor ? this.equipment.armor.id : 'tunique_astre',
+      accessory1Id: this.equipment.accessory1 ? this.equipment.accessory1.id : null,
+      accessory2Id: this.equipment.accessory2 ? this.equipment.accessory2.id : null,
       playTimeSec: Math.floor(this.playTimeSec),
       tx: this.tx,
       ty: this.ty,
@@ -2010,10 +2122,8 @@ class Player {
     this.level = data.level ?? 1;
     this.xp = data.xp ?? 0;
     this.nextXp = data.nextXp ?? 30;
-    this.maxHp = data.maxHp ?? 55;
-    this.hp = Math.min(this.maxHp, Math.max(1, data.hp ?? this.maxHp));
-    this.maxMp = data.maxMp ?? 22;
-    this.mp = Math.min(this.maxMp, Math.max(0, data.mp ?? this.maxMp));
+    this.baseMaxHp = data.baseMaxHp ?? data.maxHp ?? 55;
+    this.baseMaxMp = data.baseMaxMp ?? data.maxMp ?? 22;
     this.baseAtk = data.baseAtk ?? 8;
     this.baseDef = data.baseDef ?? 3;
     this.mag = data.mag ?? 14;
@@ -2028,14 +2138,33 @@ class Player {
     this.ownedArmors = Array.isArray(data.ownedArmors) && data.ownedArmors.length
       ? data.ownedArmors.filter((id) => Boolean(DATA.equipment.armors[id]))
       : ['tunique_astre'];
+    this.ownedAccessories = Array.isArray(data.ownedAccessories)
+      ? data.ownedAccessories.filter((id) => Boolean(DATA.equipment.accessories[id]))
+      : ['anneau_ambre', 'gants_aube'];
+    for (const starter of ['anneau_ambre', 'gants_aube']) {
+      if (!this.ownedAccessories.includes(starter)) this.ownedAccessories.push(starter);
+    }
+
     const wId = DATA.equipment.weapons[data.weaponId] ? data.weaponId : 'lame_rosee';
     const aId = DATA.equipment.armors[data.armorId] ? data.armorId : 'tunique_astre';
     if (!this.ownedWeapons.includes(wId)) this.ownedWeapons.push(wId);
     if (!this.ownedArmors.includes(aId)) this.ownedArmors.push(aId);
+
+    const acc1 = 'accessory1Id' in data
+      ? (data.accessory1Id ? DATA.equipment.accessories[data.accessory1Id] || null : null)
+      : DATA.equipment.accessories.anneau_ambre;
+    const acc2 = data.accessory2Id ? DATA.equipment.accessories[data.accessory2Id] || null : null;
+    if (acc1 && !this.ownedAccessories.includes(acc1.id)) this.ownedAccessories.push(acc1.id);
+    if (acc2 && !this.ownedAccessories.includes(acc2.id)) this.ownedAccessories.push(acc2.id);
+
     this.equipment = {
       weapon: DATA.equipment.weapons[wId],
-      armor: DATA.equipment.armors[aId]
+      armor: DATA.equipment.armors[aId],
+      accessory1: acc1,
+      accessory2: acc2
     };
+    this.hp = Math.min(this.maxHp, Math.max(1, data.hp ?? this.maxHp));
+    this.mp = Math.min(this.maxMp, Math.max(0, data.mp ?? this.maxMp));
     this.playTimeSec = data.playTimeSec ?? 0;
     this.tx = data.tx ?? 8;
     this.ty = data.ty ?? 21;
@@ -2146,6 +2275,20 @@ class WorldMap {
         itemId: 'elixir',
         qty: 1,
         armorId: 'mantelet_nacre',
+        opened: false
+      },
+      {
+        id: 'clairiere_collier',
+        tx: 14,
+        ty: 2,
+        accessoryId: 'collier_zenith',
+        opened: false
+      },
+      {
+        id: 'sanctuaire_bague',
+        tx: 24,
+        ty: 7,
+        accessoryId: 'bague_nacre',
         opened: false
       }
     ];
@@ -2722,11 +2865,16 @@ class BattleSystem {
     this.timer = 0.45;
     this.audio.playVictory();
     const leveled = this.player.gainXp(this.enemy.xp);
+    let dropMsg = '';
+    if (!this.enemy.isBoss && !this.player.ownedAccessories.includes('broche_etoile') && Math.random() < 0.25) {
+      this.player.unlockAccessory('broche_etoile');
+      dropMsg = ' Butin : Broche d\'Étoile !';
+    }
     if (leveled) {
       setTimeout(() => this.audio.playLevelUp(), 420);
-      this.setLog(`Victoire ! +${this.enemy.xp} XP. Niveau ${this.player.level} !`);
+      this.setLog(`Victoire ! +${this.enemy.xp} XP. Nv.${this.player.level} !${dropMsg}`);
     } else {
-      this.setLog(`Victoire ! +${this.enemy.xp} XP gagnés.`);
+      this.setLog(`Victoire ! +${this.enemy.xp} XP gagnés.${dropMsg}`);
     }
   }
 
@@ -3001,13 +3149,13 @@ class Game {
     this.zoneBannerTimer = 0;
     this.stepsInForest = 0;
 
-    // Menu complet style Final Fantasy
-    this.pauseCmds = ['Objets', 'Magie', 'Équipement', 'Statut', 'Paramètres', 'Sauver', 'Titre'];
+    // Menu complet style Final Fantasy (Paramètres tout en bas)
+    this.pauseCmds = ['Objets', 'Magie', 'Équipement', 'Statut', 'Sauver', 'Paramètres'];
     this.pauseTab = 0;
     this.pauseSub = null; // null | 'items' | 'magic' | 'equip' | 'status' | 'settings'
     this.pauseItemIndex = 0;
     this.pauseMagicIndex = 0;
-    this.equipSlotIndex = 0; // 0: Arme, 1: Armure
+    this.equipSlotIndex = 0; // 0: Arme, 1: Armure, 2: Accessoire 1, 3: Accessoire 2
     this.equipPickMode = false;
     this.equipPickIndex = 0;
     this.settingsIndex = 0;
@@ -3135,7 +3283,7 @@ class Game {
   saveGame() {
     try {
       const payload = {
-        version: 2,
+        version: 3,
         player: this.player.toJSON(),
         state: { ...this.state },
         chests: this.world.chests.map((c) => ({ id: c.id, opened: c.opened })),
@@ -3314,7 +3462,7 @@ class Game {
 
     if (this.input.justPressed('select')) {
       this.audio.playConfirm();
-      this.openPauseMenu(4, 'settings', 'title');
+      this.openPauseMenu(5, 'settings', 'title');
       return;
     }
 
@@ -3331,7 +3479,7 @@ class Game {
       const choice = opts[this.titleIndex];
       if (choice === 'Paramètres') {
         this.audio.playConfirm();
-        this.openPauseMenu(4, 'settings', 'title');
+        this.openPauseMenu(5, 'settings', 'title');
         return;
       }
       this.audio.playDawnChime();
@@ -3382,7 +3530,7 @@ class Game {
 
     if (this.input.justPressed('select')) {
       this.audio.playConfirm();
-      this.openPauseMenu(4, 'settings', 'explore');
+      this.openPauseMenu(5, 'settings', 'explore');
       return;
     }
 
@@ -3531,13 +3679,18 @@ class Game {
           const a = DATA.equipment.armors[chest.armorId];
           pages.push(`Tu découvres l'armure : ${a.name} ! (DEF +${a.def})`);
         }
+        if (chest.accessoryId) {
+          this.player.unlockAccessory(chest.accessoryId);
+          const acc = DATA.equipment.accessories[chest.accessoryId];
+          pages.push(`Tu découvres un accessoire (${acc.type}) : ${acc.name} !`);
+        }
         if (chest.itemId) {
           this.player.inventory[chest.itemId] = (this.player.inventory[chest.itemId] || 0) + (chest.qty || 1);
           const item = DATA.items[chest.itemId];
           pages.push(`Tu trouves : ${item.name} ! ${item.desc[0]} ${item.desc[1]}`);
         }
-        if (chest.weaponId || chest.armorId) {
-          pages.push('[Équipe-la dans le menu FF -> Équipement !]');
+        if (chest.weaponId || chest.armorId || chest.accessoryId) {
+          pages.push('[Équipe-le dans le menu FF -> Équipement !]');
         }
         this.openDialogue(pages, () => {
           this.saveGame();
@@ -3649,7 +3802,7 @@ class Game {
       return;
     }
 
-    // Vue racine du menu FF
+    // Vue racine du menu FF (Paramètres tout en bas à l'index 5)
     if (dir === 'up') {
       this.pauseTab = (this.pauseTab + this.pauseCmds.length - 1) % this.pauseCmds.length;
       this.audio.playCursor();
@@ -3683,10 +3836,6 @@ class Game {
         this.audio.playConfirm();
         this.pauseSub = 'status';
       } else if (this.pauseTab === 4) {
-        this.audio.playConfirm();
-        this.pauseSub = 'settings';
-        this.settingsIndex = 0;
-      } else if (this.pauseTab === 5) {
         this.audio.playDawnChime();
         this.startLoading({
           label: 'Gravure des Échos...',
@@ -3698,17 +3847,10 @@ class Game {
             this.pauseNoticeTimer = 1.9;
           }
         });
-      } else if (this.pauseTab === 6) {
-        this.audio.playCancel();
-        this.saveGame();
-        this.startLoading({
-          label: 'Retour vers les astres...',
-          duration: 0.48,
-          onDone: () => {
-            this.titleIndex = 0;
-            this.mode = 'title';
-          }
-        });
+      } else if (this.pauseTab === 5) {
+        this.audio.playConfirm();
+        this.pauseSub = 'settings';
+        this.settingsIndex = 0;
       }
     }
   }
@@ -3789,8 +3931,14 @@ class Game {
     }
   }
 
+  getEquipListForSlot(slotIdx) {
+    if (slotIdx === 0) return [...this.player.ownedWeapons];
+    if (slotIdx === 1) return [...this.player.ownedArmors];
+    return [...this.player.ownedAccessories, null];
+  }
+
   updatePauseEquip(dir) {
-    const list = this.equipSlotIndex === 0 ? this.player.ownedWeapons : this.player.ownedArmors;
+    const list = this.getEquipListForSlot(this.equipSlotIndex);
 
     if (this.equipPickMode) {
       if (dir === 'up') {
@@ -3807,9 +3955,16 @@ class Game {
         if (this.equipSlotIndex === 0) {
           this.player.equipWeapon(chosenId);
           this.pauseNotice = `${this.player.equipment.weapon.name} équipée !`;
-        } else {
+        } else if (this.equipSlotIndex === 1) {
           this.player.equipArmor(chosenId);
           this.pauseNotice = `${this.player.equipment.armor.name} équipée !`;
+        } else {
+          const slotNum = this.equipSlotIndex === 2 ? 1 : 2;
+          this.player.equipAccessory(slotNum, chosenId);
+          const eqAcc = slotNum === 1 ? this.player.equipment.accessory1 : this.player.equipment.accessory2;
+          this.pauseNotice = eqAcc
+            ? `${eqAcc.name} (Acc.${slotNum}) !`
+            : `Accessoire ${slotNum} retiré.`;
         }
         this.audio.playDawnChime();
         this.pauseNoticeTimer = 1.8;
@@ -3819,8 +3974,11 @@ class Game {
       return;
     }
 
-    if (dir === 'up' || dir === 'down') {
-      this.equipSlotIndex = 1 - this.equipSlotIndex;
+    if (dir === 'up') {
+      this.equipSlotIndex = (this.equipSlotIndex + 3) % 4;
+      this.audio.playCursor();
+    } else if (dir === 'down') {
+      this.equipSlotIndex = (this.equipSlotIndex + 1) % 4;
       this.audio.playCursor();
     } else if (this.input.justPressed('cancel')) {
       this.audio.playCancel();
@@ -3828,16 +3986,19 @@ class Game {
     } else if (this.input.justPressed('confirm')) {
       this.audio.playConfirm();
       this.equipPickMode = true;
-      const curId = this.equipSlotIndex === 0
-        ? this.player.equipment.weapon.id
-        : this.player.equipment.armor.id;
+      let curId = null;
+      if (this.equipSlotIndex === 0) curId = this.player.equipment.weapon.id;
+      else if (this.equipSlotIndex === 1) curId = this.player.equipment.armor.id;
+      else if (this.equipSlotIndex === 2) curId = this.player.equipment.accessory1 ? this.player.equipment.accessory1.id : null;
+      else curId = this.player.equipment.accessory2 ? this.player.equipment.accessory2.id : null;
       const idx = list.indexOf(curId);
       this.equipPickIndex = idx >= 0 ? idx : 0;
     }
   }
 
   updatePauseSettings(dir) {
-    const rows = 6;
+    const hasTitleBtn = this.settingsReturnMode !== 'title';
+    const rows = hasTitleBtn ? 7 : 6;
     if (dir === 'up') {
       this.settingsIndex = (this.settingsIndex + rows - 1) % rows;
       this.audio.playCursor();
@@ -3854,6 +4015,34 @@ class Game {
         this.mode = 'title';
       } else {
         this.pauseSub = null;
+      }
+      return;
+    }
+
+    // Actions exclusives sur confirmation A/Entrée (Retour à l'écran titre & Retour)
+    if (hasTitleBtn && this.settingsIndex === 5) {
+      if (this.input.justPressed('confirm')) {
+        this.audio.playCancel();
+        this.saveGame();
+        this.startLoading({
+          label: 'Retour vers les astres...',
+          duration: 0.48,
+          onDone: () => {
+            this.titleIndex = 0;
+            this.mode = 'title';
+          }
+        });
+      }
+      return;
+    }
+    if (this.settingsIndex === (hasTitleBtn ? 6 : 5)) {
+      if (this.input.justPressed('confirm')) {
+        this.audio.playConfirm();
+        if (this.settingsReturnMode === 'title') {
+          this.mode = 'title';
+        } else {
+          this.pauseSub = null;
+        }
       }
       return;
     }
@@ -3893,13 +4082,6 @@ class Game {
       this.settings.loadingSpeed = this.settings.loadingSpeed === 'normal' ? 'fast' : 'normal';
       this.saveSettings();
       this.audio.playCursor();
-    } else if (this.settingsIndex === 5 && this.input.justPressed('confirm')) {
-      this.audio.playConfirm();
-      if (this.settingsReturnMode === 'title') {
-        this.mode = 'title';
-      } else {
-        this.pauseSub = null;
-      }
     }
   }
 
@@ -4076,6 +4258,17 @@ class Game {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
+  formatAccessoryBonus(acc) {
+    if (!acc) return '';
+    const parts = [];
+    if (acc.atk) parts.push(`A+${acc.atk}`);
+    if (acc.def) parts.push(`D+${acc.def}`);
+    if (acc.mag) parts.push(`M+${acc.mag}`);
+    if (acc.hp) parts.push(`PV+${acc.hp}`);
+    if (acc.mp) parts.push(`PM+${acc.mp}`);
+    return parts.join(' ');
+  }
+
   renderPause(ctx) {
     if (this.settingsReturnMode === 'title') {
       this.renderTitle(ctx);
@@ -4119,10 +4312,13 @@ class Game {
 
     PixelFont.drawText(ctx, `ATQ ${this.player.totalAtk}  DEF ${this.player.totalDef}  MAG ${this.player.totalMag}`, 16, 86, '#ffffff');
     ctx.fillStyle = '#5f74c8';
-    ctx.fillRect(14, 102, 188, 1);
-    PixelFont.drawText(ctx, `Arme : ${this.player.equipment.weapon.name}`, 16, 110, '#f5e6ba');
-    PixelFont.drawText(ctx, `Arm. : ${this.player.equipment.armor.name}`, 16, 125, '#cfd8ff');
-    PixelFont.drawText(ctx, 'A:Ouvrir   B / Start:Fermer', 16, 142, '#8d9bd6');
+    ctx.fillRect(14, 100, 188, 1);
+    PixelFont.drawText(ctx, `Arme : ${this.player.equipment.weapon.name}`, 16, 107, '#f5e6ba');
+    PixelFont.drawText(ctx, `Arm. : ${this.player.equipment.armor.name}`, 16, 120, '#cfd8ff');
+    const a1 = this.player.equipment.accessory1 ? this.player.equipment.accessory1.name : '(Vide)';
+    const a2 = this.player.equipment.accessory2 ? this.player.equipment.accessory2.name : '(Vide)';
+    PixelFont.drawText(ctx, `Acc1 : ${a1}`, 16, 133, '#d8e4ff');
+    PixelFont.drawText(ctx, `Acc2 : ${a2}`, 16, 146, '#d8e4ff');
 
     // Résumé monde en bas à gauche
     UI.drawWindow(ctx, 6, 164, 204, 70);
@@ -4132,15 +4328,15 @@ class Game {
     PixelFont.drawText(ctx, `Coffres : ${openedCount}/${this.world.chests.length}`, 14, 207, '#f5d88a');
     PixelFont.drawText(ctx, this.state.bossDefeated ? 'Aube : Éveillée' : 'Éclipse active', 112, 207, this.state.bossDefeated ? '#9cffb4' : '#b7a8e8');
 
-    // Colonne de commandes FF à droite
+    // Colonne de commandes FF à droite (Paramètres tout en bas)
     UI.drawWindow(ctx, 214, 6, 100, 228);
     for (let i = 0; i < this.pauseCmds.length; i++) {
-      const y = 20 + i * 26;
+      const y = 20 + i * 30;
       const sel = i === this.pauseTab;
       if (sel) PixelFont.drawText(ctx, '▸', 222, y, '#f5d88a');
       PixelFont.drawText(ctx, this.pauseCmds[i], 232, y, sel ? '#f5d88a' : '#ffffff');
     }
-    PixelFont.drawText(ctx, 'SELECT:Opts', 224, 214, '#8d9bd6');
+    PixelFont.drawText(ctx, 'A:Ok B:Ret', 224, 216, '#8d9bd6');
   }
 
   renderPauseItems(ctx) {
@@ -4191,54 +4387,116 @@ class Game {
   }
 
   renderPauseEquip(ctx) {
-    UI.drawWindow(ctx, 6, 6, 308, 52);
+    // 4 emplacements : Arme, Armure, Accessoire 1, Accessoire 2
+    UI.drawWindow(ctx, 6, 6, 308, 64);
     const w = this.player.equipment.weapon;
     const a = this.player.equipment.armor;
-    if (!this.equipPickMode && this.equipSlotIndex === 0) PixelFont.drawText(ctx, '▸', 14, 16, '#f5d88a');
-    PixelFont.drawText(ctx, `Arme   : ${w.name}`, 24, 16, this.equipSlotIndex === 0 ? '#f5d88a' : '#ffffff');
-    PixelFont.drawText(ctx, `ATQ +${w.atk}`, 248, 16, '#9be8ff');
+    const acc1 = this.player.equipment.accessory1;
+    const acc2 = this.player.equipment.accessory2;
 
-    if (!this.equipPickMode && this.equipSlotIndex === 1) PixelFont.drawText(ctx, '▸', 14, 34, '#f5d88a');
-    PixelFont.drawText(ctx, `Armure : ${a.name}`, 24, 34, this.equipSlotIndex === 1 ? '#f5d88a' : '#ffffff');
-    PixelFont.drawText(ctx, `DEF +${a.def}`, 248, 34, '#9be8ff');
+    const slots = [
+      { label: 'Arme        :', val: w.name, bonus: `ATQ+${w.atk}${w.mag ? ' MAG+' + w.mag : ''}` },
+      { label: 'Armure      :', val: a.name, bonus: `DEF+${a.def}` },
+      { label: 'Accessoire 1:', val: acc1 ? acc1.name : '(Vide)', bonus: this.formatAccessoryBonus(acc1) },
+      { label: 'Accessoire 2:', val: acc2 ? acc2.name : '(Vide)', bonus: this.formatAccessoryBonus(acc2) }
+    ];
 
-    // Liste d'équipement possédé à gauche
-    UI.drawWindow(ctx, 6, 62, 178, 104);
-    const list = this.equipSlotIndex === 0 ? this.player.ownedWeapons : this.player.ownedArmors;
-    const dict = this.equipSlotIndex === 0 ? DATA.equipment.weapons : DATA.equipment.armors;
-    const equippedId = this.equipSlotIndex === 0 ? w.id : a.id;
-
-    for (let i = 0; i < list.length; i++) {
-      const item = dict[list[i]];
-      const y = 74 + i * 20;
-      const sel = this.equipPickMode && i === this.equipPickIndex;
-      if (sel) PixelFont.drawText(ctx, '▸', 14, y, '#f5d88a');
-      const tag = item.id === equippedId ? '• ' : '';
-      PixelFont.drawText(ctx, `${tag}${item.name}`, 24, y, sel ? '#f5d88a' : '#ffffff');
+    for (let i = 0; i < slots.length; i++) {
+      const y = 13 + i * 13;
+      const sel = this.equipSlotIndex === i;
+      if (!this.equipPickMode && sel) PixelFont.drawText(ctx, '▸', 13, y, '#f5d88a');
+      PixelFont.drawText(ctx, `${slots[i].label} ${slots[i].val}`, 22, y, sel ? '#f5d88a' : (slots[i].val === '(Vide)' ? '#7f8ab8' : '#ffffff'));
+      if (slots[i].bonus) {
+        const bw = PixelFont.measure(slots[i].bonus);
+        PixelFont.drawText(ctx, slots[i].bonus, 306 - bw, y, '#9be8ff');
+      }
     }
 
-    // Prévisualisation des stats à droite (avec flèche →)
-    UI.drawWindow(ctx, 188, 62, 126, 104);
-    const candId = list[this.equipPickMode ? this.equipPickIndex : Math.max(0, list.indexOf(equippedId))];
-    const cand = dict[candId];
-    const nextAtk = this.equipSlotIndex === 0 ? this.player.baseAtk + cand.atk : this.player.totalAtk;
-    const nextDef = this.equipSlotIndex === 1 ? this.player.baseDef + cand.def : this.player.totalDef;
-    const nextMag = this.equipSlotIndex === 0 ? this.player.mag + (cand.mag || 0) : this.player.totalMag;
+    // Liste d'équipement possédé à gauche (fenêtre glissante de 5 lignes)
+    UI.drawWindow(ctx, 6, 73, 178, 102);
+    const list = this.getEquipListForSlot(this.equipSlotIndex);
+    const dict = this.equipSlotIndex === 0
+      ? DATA.equipment.weapons
+      : (this.equipSlotIndex === 1 ? DATA.equipment.armors : DATA.equipment.accessories);
+
+    let equippedId = null;
+    if (this.equipSlotIndex === 0) equippedId = w.id;
+    else if (this.equipSlotIndex === 1) equippedId = a.id;
+    else if (this.equipSlotIndex === 2) equippedId = acc1 ? acc1.id : null;
+    else equippedId = acc2 ? acc2.id : null;
+
+    const activeIdx = this.equipPickMode ? this.equipPickIndex : Math.max(0, list.indexOf(equippedId));
+    const maxVis = 5;
+    const scroll = Math.max(0, Math.min(Math.max(0, list.length - maxVis), activeIdx - 2));
+
+    for (let row = 0; row < maxVis && scroll + row < list.length; row++) {
+      const idx = scroll + row;
+      const itemId = list[idx];
+      const y = 82 + row * 17;
+      const sel = this.equipPickMode && idx === this.equipPickIndex;
+      if (sel) PixelFont.drawText(ctx, '▸', 13, y, '#f5d88a');
+
+      if (itemId === null) {
+        PixelFont.drawText(ctx, '— Retirer —', 22, y, sel ? '#f5d88a' : '#b8c4f0');
+      } else {
+        const item = dict[itemId];
+        let tag = '';
+        if (this.equipSlotIndex >= 2) {
+          if (acc1 && acc1.id === item.id) tag = this.equipSlotIndex === 2 ? '• ' : '[1] ';
+          else if (acc2 && acc2.id === item.id) tag = this.equipSlotIndex === 3 ? '• ' : '[2] ';
+        } else if (item.id === equippedId) {
+          tag = '• ';
+        }
+        PixelFont.drawText(ctx, `${tag}${item.name}`, 22, y, sel ? '#f5d88a' : '#ffffff');
+      }
+    }
+
+    // Prévisualisation des stats à droite (avec simulation d'échange Acc1 <-> Acc2)
+    UI.drawWindow(ctx, 188, 73, 126, 102);
+    const candId = list[activeIdx];
+    const cand = candId ? dict[candId] : null;
+
+    let simW = w;
+    let simA = a;
+    let simAcc1 = acc1;
+    let simAcc2 = acc2;
+    if (this.equipSlotIndex === 0 && cand) simW = cand;
+    else if (this.equipSlotIndex === 1 && cand) simA = cand;
+    else if (this.equipSlotIndex === 2) {
+      if (cand && simAcc2 && simAcc2.id === cand.id) simAcc2 = simAcc1;
+      simAcc1 = cand;
+    } else if (this.equipSlotIndex === 3) {
+      if (cand && simAcc1 && simAcc1.id === cand.id) simAcc1 = simAcc2;
+      simAcc2 = cand;
+    }
+
+    const nextAtk = this.player.baseAtk + (simW ? simW.atk : 0) + (simAcc1?.atk || 0) + (simAcc2?.atk || 0);
+    const nextDef = this.player.baseDef + (simA ? simA.def : 0) + (simAcc1?.def || 0) + (simAcc2?.def || 0);
+    const nextMag = this.player.mag + (simW?.mag || 0) + (simAcc1?.mag || 0) + (simAcc2?.mag || 0);
+    const nextHp = this.player.baseMaxHp + (simAcc1?.hp || 0) + (simAcc2?.hp || 0);
+    const nextMp = this.player.baseMaxMp + (simAcc1?.mp || 0) + (simAcc2?.mp || 0);
 
     const drawStatDiff = (label, cur, nxt, y) => {
       const col = nxt > cur ? '#7effa0' : (nxt < cur ? '#ff8c8c' : '#ffffff');
-      PixelFont.drawText(ctx, `${label} ${String(cur).padStart(2, ' ')} → ${String(nxt).padStart(2, ' ')}`, 198, y, col);
+      PixelFont.drawText(ctx, `${label} ${String(cur).padStart(2, ' ')} → ${String(nxt).padStart(2, ' ')}`, 196, y, col);
     };
-    PixelFont.drawText(ctx, 'Aperçu stats', 198, 72, '#9be8ff');
-    drawStatDiff('ATQ', this.player.totalAtk, nextAtk, 94);
-    drawStatDiff('DEF', this.player.totalDef, nextDef, 114);
-    drawStatDiff('MAG', this.player.totalMag, nextMag, 134);
+    PixelFont.drawText(ctx, 'Aperçu stats', 196, 81, '#9be8ff');
+    drawStatDiff('ATQ', this.player.totalAtk, nextAtk, 97);
+    drawStatDiff('DEF', this.player.totalDef, nextDef, 111);
+    drawStatDiff('MAG', this.player.totalMag, nextMag, 125);
+    drawStatDiff('PV ', this.player.maxHp, nextHp, 139);
+    drawStatDiff('PM ', this.player.maxMp, nextMp, 153);
 
     // Description en bas
-    UI.drawWindow(ctx, 6, 170, 308, 64);
-    PixelFont.drawText(ctx, cand.desc[0], 18, 180, '#f5e6ba');
-    PixelFont.drawText(ctx, cand.desc[1], 18, 194, '#ffffff');
-    PixelFont.drawText(ctx, this.equipPickMode ? 'A : Équiper   B : Annuler' : 'A : Changer   B : Retour', 18, 214, '#8d9bd6');
+    UI.drawWindow(ctx, 6, 178, 308, 56);
+    if (cand) {
+      const typeLabel = cand.type ? `[${cand.type}] ` : '';
+      PixelFont.drawText(ctx, `${typeLabel}${cand.desc[0]}`, 18, 186, '#f5e6ba');
+      PixelFont.drawText(ctx, cand.desc[1], 18, 199, '#ffffff');
+    } else {
+      PixelFont.drawText(ctx, 'Libère cet emplacement d\'accessoire.', 18, 191, '#f5e6ba');
+    }
+    PixelFont.drawText(ctx, this.equipPickMode ? 'A : Équiper   B : Annuler' : 'A : Changer   B : Retour', 18, 216, '#8d9bd6');
   }
 
   renderPauseStatus(ctx) {
@@ -4262,16 +4520,22 @@ class Game {
 
     const w = this.player.equipment.weapon;
     const a = this.player.equipment.armor;
-    PixelFont.drawText(ctx, `ATQ : ${this.player.totalAtk} (${this.player.baseAtk}+${w.atk})`, 18, 114, '#ffffff');
-    PixelFont.drawText(ctx, `DEF : ${this.player.totalDef} (${this.player.baseDef}+${a.def})`, 164, 114, '#ffffff');
+    const acc1 = this.player.equipment.accessory1;
+    const acc2 = this.player.equipment.accessory2;
+    const atkBonus = w.atk + (acc1?.atk || 0) + (acc2?.atk || 0);
+    const defBonus = a.def + (acc1?.def || 0) + (acc2?.def || 0);
+
+    PixelFont.drawText(ctx, `ATQ : ${this.player.totalAtk} (${this.player.baseAtk}+${atkBonus})`, 18, 114, '#ffffff');
+    PixelFont.drawText(ctx, `DEF : ${this.player.totalDef} (${this.player.baseDef}+${defBonus})`, 164, 114, '#ffffff');
     PixelFont.drawText(ctx, `MAG : ${this.player.totalMag}`, 18, 129, '#ffffff');
     PixelFont.drawText(ctx, `Combats : ${this.state.battlesWon}`, 164, 129, '#cfd8ff');
 
     ctx.fillStyle = '#5f74c8';
     ctx.fillRect(16, 146, 288, 1);
-    PixelFont.drawText(ctx, 'Sorts maîtrisés :', 18, 154, '#9be8ff');
-    PixelFont.drawText(ctx, '• Éclat d\'Astre (5 PM)  • Rosée d\'Aube (6 PM)', 18, 169, '#ffffff');
-    PixelFont.drawText(ctx, '• Manteau d\'Aurore (4 PM)', 18, 183, '#ffffff');
+    PixelFont.drawText(ctx, `Acc1 : ${acc1 ? acc1.name : '(Vide)'}`, 18, 154, '#f5e6ba');
+    PixelFont.drawText(ctx, `Acc2 : ${acc2 ? acc2.name : '(Vide)'}`, 164, 154, '#f5e6ba');
+    PixelFont.drawText(ctx, '• Éclat d\'Astre (5 PM)  • Rosée d\'Aube (6 PM)', 18, 174, '#ffffff');
+    PixelFont.drawText(ctx, '• Manteau d\'Aurore (4 PM)', 18, 188, '#ffffff');
     PixelFont.drawText(ctx, 'A ou B : Retour', 18, 212, '#8d9bd6');
   }
 
@@ -4279,24 +4543,32 @@ class Game {
     UI.drawWindow(ctx, 6, 6, 308, 228);
     PixelFont.drawText(ctx, 'Paramètres & Contrôles Mobile', 18, 16, '#f5d88a');
     ctx.fillStyle = '#5f74c8';
-    ctx.fillRect(16, 30, 288, 1);
+    ctx.fillRect(16, 29, 288, 1);
 
     const modeLabels = { auto: 'Auto', on: 'Actif', off: 'Masqué' };
     const pct = Math.round(this.settings.touchOpacity * 100);
+    const hasTitleBtn = this.settingsReturnMode !== 'title';
     const items = [
       { label: 'Pad Tactile', val: `< ${modeLabels[this.settings.touchMode]} >` },
       { label: 'Opacité Pad', val: `< ${pct}% >`, bar: this.settings.touchOpacity },
       { label: 'Audio Chiptune', val: `< ${this.settings.muted ? 'Muet' : 'Actif'} >` },
       { label: 'Vibrations', val: `< ${this.settings.haptics ? 'Oui' : 'Non'} >` },
-      { label: 'Chargements', val: `< ${this.settings.loadingSpeed === 'normal' ? 'Normal' : 'Rapide'} >` },
-      { label: 'Retour', val: '' }
+      { label: 'Chargements', val: `< ${this.settings.loadingSpeed === 'normal' ? 'Normal' : 'Rapide'} >` }
     ];
+    if (hasTitleBtn) {
+      items.push({ label: 'Retour à l\'écran titre', val: '', accent: true });
+    }
+    items.push({ label: 'Retour', val: '' });
+
+    const stepY = hasTitleBtn ? 21 : 24;
+    const startY = hasTitleBtn ? 37 : 44;
 
     for (let i = 0; i < items.length; i++) {
-      const y = 44 + i * 24;
+      const y = startY + i * stepY;
       const sel = i === this.settingsIndex;
       if (sel) PixelFont.drawText(ctx, '▸', 18, y, '#f5d88a');
-      PixelFont.drawText(ctx, items[i].label, 30, y, sel ? '#f5d88a' : '#ffffff');
+      const col = sel ? '#f5d88a' : (items[i].accent ? '#ffd2a8' : '#ffffff');
+      PixelFont.drawText(ctx, items[i].label, 30, y, col);
       if (items[i].val) {
         const vw = PixelFont.measure(items[i].val);
         PixelFont.drawText(ctx, items[i].val, 298 - vw, y, sel ? '#9be8ff' : '#d8e4ff');
@@ -4307,9 +4579,9 @@ class Game {
     }
 
     ctx.fillStyle = '#5f74c8';
-    ctx.fillRect(16, 192, 288, 1);
-    PixelFont.drawText(ctx, 'Gauche/Droite : Régler l\'opacité en direct', 18, 200, '#b8c4f0');
-    PixelFont.drawText(ctx, 'A : Valider   B / SELECT : Fermer', 18, 214, '#8d9bd6');
+    ctx.fillRect(16, 190, 288, 1);
+    PixelFont.drawText(ctx, 'Gauche/Droite : Régler l\'opacité en direct', 18, 198, '#b8c4f0');
+    PixelFont.drawText(ctx, 'A : Valider   B / SELECT : Fermer', 18, 213, '#8d9bd6');
   }
 
   renderEnding(ctx) {
