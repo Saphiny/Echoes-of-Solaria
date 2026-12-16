@@ -30,30 +30,22 @@ Mini JRPG 16-bit au tour par tour (style *Final Fantasy I–IV*), pensé et cali
   - **Magie** : liste des sorts avec lancer de *Rosée d'Aube* hors combat.
   - **Équipement (4 emplacements)** : `Arme`, `Armure`, **`Accessoire 1`** et **`Accessoire 2`** (gants, anneaux, colliers et broches comme *Anneau d'Ambre*, *Gants d'Aube*, *Collier du Zénith*, *Bague de Nacre*, *Broche d'Étoile*) avec échange et aperçu en direct des stats (`ATQ`, `DEF`, `MAG`, `PV`, `PM`).
   - **Statut**, **Sauver** et **Paramètres** (tout en bas, contenant également l'option **Retour à l'écran titre**).
-- **Écrans de chargement rétro :** transitions animées avec barre de progression et astuces au démarrage, au lancement de quête, lors des traversées de région, avant les combats et lors de la sauvegarde.
+- **Écrans de chargement rétro :** transitions animées avec barre de progression au démarrage, au lancement de quête, lors des entrées/sorties de bâtiments et du Sanctuaire (portes), et lors de la sauvegarde (aucun chargement entre zones extérieures ni avant les combats).
 
 ---
 
-## 3. Injecter une planche de sprites PNG (`spritesheet.png`)
+## 3. Planche de sprites PNG intégrée (`spritesheet.png`)
 
-Les graphismes procéduraux de repli sont dessinés automatiquement au démarrage sur des canvas hors-écran. Pour utiliser votre propre planche `spritesheet.png` :
+Les sprites personnalisés du jeu (`spritesheet.png`, 512×320 px avec transparence) sont activés par défaut dans `ASSETS` (`useExternalSheet: true`), tout en conservant des sprites procéduraux de repli dans [`game.js`](./game.js) :
 
-1. Placez `spritesheet.png` à la racine du projet (à côté de `index.html`).
-2. Ouvrez [`game.js`](./game.js) tout en haut, dans l'objet `ASSETS` :
-   ```js
-   const ASSETS = {
-     useExternalSheet: true,       // <-- passer à true
-     spritesheetSrc: './spritesheet.png',
-     tileSize: 16,
-     ...
-   ```
-3. Alignez vos tuiles 16×16 et sprites de combat selon les coordonnées `{ x, y, w, h }` définies dans `ASSETS.map` (ou ajustez ces rectangles directement dans `ASSETS.map`).
-4. Le Service Worker (`sw.js`) mettra automatiquement `spritesheet.png` en cache dès son premier chargement HTTP 200 pour la lecture hors-ligne.
+- **Mappemonde et intérieurs séparés :** extérieurs des bâtiments (*Refuge d'Ambre*, *Cloître du Zénith*, *Sanctuaire du Crépuscule*), pont du *Gué des Aurores* (`bridge_h` 48×32), *Arbres murmurants* (24×24) et cartes intérieures accessibles via leurs portes.
+- **Personnages (20×24, 4 directions × 4 frames) & Combat :** animations complètes du *Pèlerin de Solaria*, de la *Vigile d'Aube*, de la *Luciole d'Écorce*, de la *Sentinelle de Basalte* et de *Sélénéa, Soupir d'Éclipse*.
+- **Service Worker :** `spritesheet.png` est pré-mis en cache dans `CORE_ASSETS` pour le jeu hors-ligne.
 
 ---
 
 ## 4. Déploiement GitHub Pages & Installation PWA / APK
 
-- Le dépôt inclut `.nojekyll`, `manifest.json` (`orientation: "any"`, `display: "fullscreen"`) et `sw.js` (`echoes-of-solaria-v3`).
+- Le dépôt inclut `.nojekyll`, `manifest.json` (`orientation: "any"`, `display: "fullscreen"`) et `sw.js` (`echoes-of-solaria-v4`).
 - **Installer sur smartphone / RG 406V :** ouvrez `https://saphiny.github.io/Echoes-of-Solaria/` dans Chrome, puis **Ajouter à l'écran d'accueil / Installer l'application** pour jouer hors-ligne sans barre de navigation.
 - **Convertir en APK :** utilisez **PWABuilder** (`https://www.pwabuilder.com`) ou **Bubblewrap** (`bubblewrap init --manifest="https://saphiny.github.io/Echoes-of-Solaria/manifest.json"` puis `bubblewrap build`).

@@ -1,12 +1,13 @@
 // Echoes of Solaria — Service Worker hors-ligne (Cache-First)
-const CACHE_NAME = 'echoes-of-solaria-v3';
+const CACHE_NAME = 'echoes-of-solaria-v4';
 
-// Fichiers essentiels garantis présents dans le dépôt (ne pas inclure spritesheet.png tant qu'il est absent)
+// Fichiers essentiels incluant la planche spritesheet.png
 const CORE_ASSETS = [
   './',
   './index.html',
   './style.css',
   './game.js',
+  './spritesheet.png',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'

@@ -26,15 +26,15 @@ const SETTINGS_STORAGE_KEY = 'echoes_of_solaria_settings_v1';
  *   3. Ajustez au besoin les rectangles { x, y, w, h } dans ASSETS.map.
  */
 const ASSETS = {
-  useExternalSheet: false,
+  useExternalSheet: true,
   spritesheetSrc: './spritesheet.png',
   tileSize: TILE_SIZE,
   sheetImage: null,
   loaded: false,
 
-  // Coordonnées de découpe (x, y, w, h) dans spritesheet.png
+  // Coordonnées de découpe (x, y, w, h) dans spritesheet.png (512x320)
   map: {
-    // Tuiles d'environnement 16x16
+    // Tuiles d'environnement & objets 16x16 (et éléments multi-tuiles)
     grass_amber:      { x: 0,   y: 0,  w: 16, h: 16 },
     grass_flower:     { x: 16,  y: 0,  w: 16, h: 16 },
     path_stone:       { x: 32,  y: 0,  w: 16, h: 16 },
@@ -42,45 +42,66 @@ const ASSETS = {
     water_1:          { x: 64,  y: 0,  w: 16, h: 16 },
     bridge:           { x: 80,  y: 0,  w: 16, h: 16 },
     forest_floor:     { x: 96,  y: 0,  w: 16, h: 16 },
-    tree_whisper:     { x: 112, y: 0,  w: 16, h: 16 },
-    cloister_floor:   { x: 128, y: 0,  w: 16, h: 16 },
-    cloister_wall:    { x: 144, y: 0,  w: 16, h: 16 },
-    cloister_arch:    { x: 160, y: 0,  w: 16, h: 16 },
-    sanctuary_floor:  { x: 176, y: 0,  w: 16, h: 16 },
-    sanctuary_wall:   { x: 192, y: 0,  w: 16, h: 16 },
-    cliff:            { x: 208, y: 0,  w: 16, h: 16 },
-    chest_closed:     { x: 224, y: 0,  w: 16, h: 16 },
-    chest_open:       { x: 240, y: 0,  w: 16, h: 16 },
-    stele:            { x: 256, y: 0,  w: 16, h: 16 },
-    echo_crystal:     { x: 272, y: 0,  w: 16, h: 16 },
+    cloister_floor:   { x: 112, y: 0,  w: 16, h: 16 },
+    cloister_wall:    { x: 128, y: 0,  w: 16, h: 16 },
+    sanctuary_floor:  { x: 144, y: 0,  w: 16, h: 16 },
+    sanctuary_wall:   { x: 160, y: 0,  w: 16, h: 16 },
+    chest_closed:     { x: 176, y: 0,  w: 16, h: 16 },
+    chest_open:       { x: 192, y: 0,  w: 16, h: 16 },
+    icon_sun:         { x: 208, y: 0,  w: 16, h: 16 },
+    echo_crystal:     { x: 224, y: 0,  w: 16, h: 16 },
+    icon_fiole:       { x: 240, y: 0,  w: 16, h: 16 },
+    icon_larme:       { x: 256, y: 0,  w: 16, h: 16 },
+    icon_sword:       { x: 272, y: 0,  w: 16, h: 16 },
+    icon_armor:       { x: 288, y: 0,  w: 16, h: 16 },
+    tree_whisper:     { x: 304, y: 0,  w: 24, h: 24 },
+    bridge_h:         { x: 328, y: 0,  w: 48, h: 32 },
 
-    // Sprites exploration 16x16 (Pèlerin & PNJ)
-    hero_down_0:      { x: 0,   y: 16, w: 16, h: 16 },
-    hero_down_1:      { x: 16,  y: 16, w: 16, h: 16 },
-    hero_up_0:        { x: 32,  y: 16, w: 16, h: 16 },
-    hero_up_1:        { x: 48,  y: 16, w: 16, h: 16 },
-    hero_left_0:      { x: 64,  y: 16, w: 16, h: 16 },
-    hero_left_1:      { x: 80,  y: 16, w: 16, h: 16 },
-    hero_right_0:     { x: 96,  y: 16, w: 16, h: 16 },
-    hero_right_1:     { x: 112, y: 16, w: 16, h: 16 },
-    npc_vigile_0:     { x: 128, y: 16, w: 16, h: 16 },
-    npc_vigile_1:     { x: 144, y: 16, w: 16, h: 16 },
-    npc_selenea_0:    { x: 160, y: 16, w: 16, h: 16 },
-    npc_selenea_1:    { x: 176, y: 16, w: 16, h: 16 },
+    // Sprites combat vue latérale (48x48 héros, 40x40 luciole, 48x48 sentinelle, 56x56 sélénéa)
+    battle_hero_idle:       { x: 0,   y: 112, w: 48, h: 48 },
+    battle_hero_attack:     { x: 48,  y: 112, w: 48, h: 48 },
+    battle_hero_cast:       { x: 96,  y: 112, w: 48, h: 48 },
+    battle_hero_hurt:       { x: 144, y: 112, w: 48, h: 48 },
+    battle_hero_ko:         { x: 192, y: 112, w: 48, h: 48 },
 
-    // Sprites combat vue latérale
-    battle_hero_idle:   { x: 0,   y: 32, w: 28, h: 28 },
-    battle_hero_attack: { x: 28,  y: 32, w: 28, h: 28 },
-    battle_hero_cast:   { x: 56,  y: 32, w: 28, h: 28 },
-    battle_hero_hurt:   { x: 84,  y: 32, w: 28, h: 28 },
-    enemy_luciole:      { x: 112, y: 32, w: 28, h: 28 },
-    enemy_sentinelle:   { x: 140, y: 32, w: 32, h: 32 },
-    enemy_selenea:      { x: 172, y: 32, w: 40, h: 40 }
+    enemy_luciole:          { x: 0,   y: 160, w: 40, h: 40 },
+    enemy_luciole_idle:     { x: 0,   y: 160, w: 40, h: 40 },
+    enemy_luciole_attack:   { x: 40,  y: 160, w: 40, h: 40 },
+    enemy_luciole_hurt:     { x: 80,  y: 160, w: 40, h: 40 },
+
+    enemy_sentinelle:       { x: 128, y: 160, w: 48, h: 48 },
+    enemy_sentinelle_idle:  { x: 128, y: 160, w: 48, h: 48 },
+    enemy_sentinelle_attack:{ x: 176, y: 160, w: 48, h: 48 },
+    enemy_sentinelle_hurt:  { x: 224, y: 160, w: 48, h: 48 },
+    enemy_sentinelle_ko:    { x: 272, y: 160, w: 48, h: 48 },
+
+    enemy_selenea:          { x: 0,   y: 216, w: 56, h: 56 },
+    enemy_selenea_idle_0:   { x: 0,   y: 216, w: 56, h: 56 },
+    enemy_selenea_idle_1:   { x: 56,  y: 216, w: 56, h: 56 },
+    enemy_selenea_attack:   { x: 112, y: 216, w: 56, h: 56 },
+    enemy_selenea_hurt:     { x: 168, y: 216, w: 56, h: 56 },
+    enemy_selenea_ko:       { x: 224, y: 216, w: 56, h: 56 }
   },
 
   // Canvas hors-écran générés en repli (Fallback)
   sprites: {}
 };
+
+// Enregistrement des animations 4 directions x 4 frames (20x24) dans ASSETS.map
+(() => {
+  const dirs = ['down', 'up', 'left', 'right'];
+  for (const [prefix, yPos] of [['hero', 32], ['npc_vigile', 56], ['npc_selenea', 80]]) {
+    for (let di = 0; di < dirs.length; di++) {
+      for (let f = 0; f < 4; f++) {
+        ASSETS.map[`${prefix}_${dirs[di]}_${f}`] = { x: (di * 4 + f) * 20, y: yPos, w: 20, h: 24 };
+      }
+    }
+  }
+  for (let f = 0; f < 4; f++) {
+    ASSETS.map[`npc_vigile_${f}`] = { x: f * 20, y: 56, w: 20, h: 24 };
+    ASSETS.map[`npc_selenea_${f}`] = { x: f * 20, y: 80, w: 20, h: 24 };
+  }
+})();
 
 /**
  * Fabrique de sprites et tuiles pixel-art procéduraux sur canvas hors-écran.
@@ -143,7 +164,27 @@ class SpriteBank {
     ASSETS.sprites.stele = SpriteBank.buildStele();
     ASSETS.sprites.echo_crystal = SpriteBank.buildEchoCrystal();
 
-    // --- EXPLORATION : PÈLERIN DE SOLARIA (16x16, 4 directions x 2 frames) ---
+    // Bâtiments extérieurs & intérieurs 16x16
+    ASSETS.sprites.house_roof = SpriteBank.buildHouseRoof('#9c4a35', '#c46646', '#6b2c1f', '#e8c678');
+    ASSETS.sprites.house_wall = SpriteBank.buildHouseWall();
+    ASSETS.sprites.cloister_roof = SpriteBank.buildHouseRoof('#4e548a', '#737bb8', '#303461', '#f5d88a');
+    ASSETS.sprites.temple_roof = SpriteBank.buildHouseRoof('#231d4a', '#3c3278', '#14102e', '#d9b566');
+    ASSETS.sprites.door_closed = SpriteBank.buildDoor(false);
+    ASSETS.sprites.sanctuary_door = SpriteBank.buildDoor(true);
+    ASSETS.sprites.door_mat = SpriteBank.buildDoorMat();
+    ASSETS.sprites.wood_floor = SpriteBank.buildWoodFloor();
+    ASSETS.sprites.wood_wall = SpriteBank.buildWoodWall();
+    ASSETS.sprites.bed = SpriteBank.buildBed();
+    ASSETS.sprites.table = SpriteBank.buildTable();
+
+    // Icônes UI de repli (si planche pas encore chargée)
+    ASSETS.sprites.icon_sun = ASSETS.sprites.echo_crystal;
+    ASSETS.sprites.icon_fiole = ASSETS.sprites.chest_closed;
+    ASSETS.sprites.icon_larme = ASSETS.sprites.echo_crystal;
+    ASSETS.sprites.icon_sword = ASSETS.sprites.stele;
+    ASSETS.sprites.icon_armor = ASSETS.sprites.cloister_wall;
+
+    // --- EXPLORATION : PÈLERIN DE SOLARIA (repli 16x16 pour 4 dirs x 4 frames) ---
     ASSETS.sprites.hero_down_0 = SpriteBank.buildHeroDown(0);
     ASSETS.sprites.hero_down_1 = SpriteBank.buildHeroDown(1);
     ASSETS.sprites.hero_up_0 = SpriteBank.buildHeroUp(0);
@@ -152,21 +193,48 @@ class SpriteBank {
     ASSETS.sprites.hero_left_1 = SpriteBank.buildHeroSide(1);
     ASSETS.sprites.hero_right_0 = SpriteBank.flipHorizontal(ASSETS.sprites.hero_left_0);
     ASSETS.sprites.hero_right_1 = SpriteBank.flipHorizontal(ASSETS.sprites.hero_left_1);
+    for (const d of ['down', 'up', 'left', 'right']) {
+      ASSETS.sprites[`hero_${d}_2`] = ASSETS.sprites[`hero_${d}_0`];
+      ASSETS.sprites[`hero_${d}_3`] = ASSETS.sprites[`hero_${d}_1`];
+    }
 
     // --- EXPLORATION : PNJ ---
     ASSETS.sprites.npc_vigile_0 = SpriteBank.buildVigile(0);
     ASSETS.sprites.npc_vigile_1 = SpriteBank.buildVigile(1);
+    ASSETS.sprites.npc_vigile_2 = ASSETS.sprites.npc_vigile_0;
+    ASSETS.sprites.npc_vigile_3 = ASSETS.sprites.npc_vigile_1;
     ASSETS.sprites.npc_selenea_0 = SpriteBank.buildSeleneaMap(0);
     ASSETS.sprites.npc_selenea_1 = SpriteBank.buildSeleneaMap(1);
+    ASSETS.sprites.npc_selenea_2 = ASSETS.sprites.npc_selenea_0;
+    ASSETS.sprites.npc_selenea_3 = ASSETS.sprites.npc_selenea_1;
+    for (const d of ['down', 'up', 'left', 'right']) {
+      for (let f = 0; f < 4; f++) {
+        ASSETS.sprites[`npc_vigile_${d}_${f}`] = ASSETS.sprites[`npc_vigile_${f % 2}`];
+        ASSETS.sprites[`npc_selenea_${d}_${f}`] = ASSETS.sprites[`npc_selenea_${f % 2}`];
+      }
+    }
 
     // --- COMBAT VUE LATÉRALE ---
     ASSETS.sprites.battle_hero_idle = SpriteBank.buildBattleHero('idle');
     ASSETS.sprites.battle_hero_attack = SpriteBank.buildBattleHero('attack');
     ASSETS.sprites.battle_hero_cast = SpriteBank.buildBattleHero('cast');
     ASSETS.sprites.battle_hero_hurt = SpriteBank.buildBattleHero('hurt');
+    ASSETS.sprites.battle_hero_ko = ASSETS.sprites.battle_hero_hurt;
     ASSETS.sprites.enemy_luciole = SpriteBank.buildEnemyLuciole();
+    ASSETS.sprites.enemy_luciole_idle = ASSETS.sprites.enemy_luciole;
+    ASSETS.sprites.enemy_luciole_attack = ASSETS.sprites.enemy_luciole;
+    ASSETS.sprites.enemy_luciole_hurt = ASSETS.sprites.enemy_luciole;
     ASSETS.sprites.enemy_sentinelle = SpriteBank.buildEnemySentinelle();
+    ASSETS.sprites.enemy_sentinelle_idle = ASSETS.sprites.enemy_sentinelle;
+    ASSETS.sprites.enemy_sentinelle_attack = ASSETS.sprites.enemy_sentinelle;
+    ASSETS.sprites.enemy_sentinelle_hurt = ASSETS.sprites.enemy_sentinelle;
+    ASSETS.sprites.enemy_sentinelle_ko = ASSETS.sprites.enemy_sentinelle;
     ASSETS.sprites.enemy_selenea = SpriteBank.buildEnemySelenea();
+    ASSETS.sprites.enemy_selenea_idle_0 = ASSETS.sprites.enemy_selenea;
+    ASSETS.sprites.enemy_selenea_idle_1 = ASSETS.sprites.enemy_selenea;
+    ASSETS.sprites.enemy_selenea_attack = ASSETS.sprites.enemy_selenea;
+    ASSETS.sprites.enemy_selenea_hurt = ASSETS.sprites.enemy_selenea;
+    ASSETS.sprites.enemy_selenea_ko = ASSETS.sprites.enemy_selenea;
 
     // Chargement optionnel de la planche externe si activée dans ASSETS
     if (ASSETS.useExternalSheet && ASSETS.spritesheetSrc) {
@@ -194,6 +262,152 @@ class SpriteBank {
     if (spr) {
       ctx.drawImage(spr, Math.round(dx), Math.round(dy), w, h);
     }
+  }
+
+  static buildHouseRoof(darkCol, midCol, shadowCol, trimCol) {
+    const c = SpriteBank.createCanvas(16, 16);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = darkCol;
+    ctx.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 14; y += 4) {
+      ctx.fillStyle = midCol;
+      ctx.fillRect(0, y, 16, 2);
+      ctx.fillStyle = shadowCol;
+      ctx.fillRect(0, y + 3, 16, 1);
+      for (let x = (y % 8 === 0 ? 0 : 2); x < 16; x += 4) {
+        ctx.fillRect(x, y, 1, 3);
+      }
+    }
+    ctx.fillStyle = trimCol;
+    ctx.fillRect(0, 14, 16, 2);
+    return c;
+  }
+
+  static buildHouseWall() {
+    const c = SpriteBank.createCanvas(16, 16);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#cfc3a9';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#5c3b28';
+    ctx.fillRect(0, 0, 16, 2);
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(14, 0, 2, 16);
+    ctx.fillRect(0, 14, 16, 2);
+    // Fenêtre éclairée d'ambre
+    ctx.fillStyle = '#3b2418';
+    ctx.fillRect(5, 4, 6, 7);
+    ctx.fillStyle = '#f5d88a';
+    ctx.fillRect(6, 5, 4, 5);
+    ctx.fillStyle = '#5c3b28';
+    ctx.fillRect(7, 5, 1, 5);
+    ctx.fillRect(6, 7, 4, 1);
+    return c;
+  }
+
+  static buildDoor(isSanctuary) {
+    const c = SpriteBank.createCanvas(16, 16);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = isSanctuary ? '#2a274d' : '#a89c84';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = isSanctuary ? '#e6c26b' : '#523420';
+    ctx.fillRect(2, 1, 12, 15);
+    ctx.fillStyle = isSanctuary ? '#120e2b' : '#784e30';
+    ctx.fillRect(4, 3, 8, 12);
+    ctx.fillStyle = isSanctuary ? '#7862c9' : '#4a2e1a';
+    ctx.fillRect(7, 3, 2, 12);
+    ctx.fillStyle = '#f5d88a';
+    ctx.fillRect(10, 8, 2, 2);
+    ctx.fillStyle = isSanctuary ? '#504b80' : '#7d7260';
+    ctx.fillRect(2, 15, 12, 1);
+    return c;
+  }
+
+  static buildDoorMat() {
+    const c = SpriteBank.createCanvas(16, 16);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#18142e';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#8c383b';
+    ctx.fillRect(2, 3, 12, 10);
+    ctx.fillStyle = '#e8c474';
+    ctx.strokeRect(2.5, 3.5, 11, 9);
+    // Petite flèche d'indication vers la sortie
+    ctx.fillRect(7, 6, 2, 4);
+    ctx.fillRect(5, 8, 6, 1);
+    ctx.fillRect(6, 9, 4, 1);
+    return c;
+  }
+
+  static buildWoodFloor() {
+    const c = SpriteBank.createCanvas(16, 16);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#734a2d';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#875938';
+    ctx.fillRect(0, 1, 16, 2);
+    ctx.fillRect(0, 5, 16, 2);
+    ctx.fillRect(0, 9, 16, 2);
+    ctx.fillRect(0, 13, 16, 2);
+    ctx.fillStyle = '#4d2f1a';
+    for (let y = 0; y < 16; y += 4) {
+      ctx.fillRect(0, y + 3, 16, 1);
+      ctx.fillRect(y % 8 === 0 ? 6 : 11, y, 1, 4);
+    }
+    return c;
+  }
+
+  static buildWoodWall() {
+    const c = SpriteBank.createCanvas(16, 16);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#3c2516';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#5c3a24';
+    ctx.fillRect(1, 2, 14, 11);
+    ctx.fillStyle = '#b3a384';
+    ctx.fillRect(2, 3, 12, 6);
+    ctx.fillStyle = '#29180e';
+    ctx.fillRect(0, 14, 16, 2);
+    return c;
+  }
+
+  static buildBed() {
+    const c = SpriteBank.createCanvas(16, 16);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(SpriteBank.buildWoodFloor(), 0, 0);
+    ctx.fillStyle = '#4a2d19';
+    ctx.fillRect(2, 1, 12, 14);
+    ctx.fillStyle = '#e8eaf6';
+    ctx.fillRect(4, 3, 8, 3);
+    ctx.fillStyle = '#335ea8';
+    ctx.fillRect(3, 6, 10, 8);
+    ctx.fillStyle = '#5685cf';
+    ctx.fillRect(4, 7, 8, 4);
+    ctx.fillStyle = '#f5d88a';
+    ctx.fillRect(3, 6, 10, 1);
+    return c;
+  }
+
+  static buildTable() {
+    const c = SpriteBank.createCanvas(16, 16);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(SpriteBank.buildWoodFloor(), 0, 0);
+    ctx.fillStyle = '#3b2213';
+    ctx.fillRect(2, 10, 2, 5);
+    ctx.fillRect(12, 10, 2, 5);
+    ctx.fillStyle = '#875736';
+    ctx.fillRect(1, 4, 14, 7);
+    ctx.fillStyle = '#5e3a21';
+    ctx.fillRect(1, 9, 14, 2);
+    // Grimoire & bougie
+    ctx.fillStyle = '#f5e6ba';
+    ctx.fillRect(4, 5, 5, 4);
+    ctx.fillStyle = '#d6c18d';
+    ctx.fillRect(6, 5, 1, 4);
+    ctx.fillStyle = '#fff5b8';
+    ctx.fillRect(11, 3, 2, 4);
+    ctx.fillStyle = '#ffaa3b';
+    ctx.fillRect(11, 2, 2, 1);
+    return c;
   }
 
   // --- Construction des tuiles ---
@@ -1944,9 +2158,10 @@ class Player {
 
     this.playTimeSec = 0;
 
-    // Position sur la carte (à l'orée du Cloître du Zénith)
-    this.tx = 8;
-    this.ty = 21;
+    // Position initiale sur la carte du monde (devant l'entrée du Cloître du Zénith)
+    this.mapId = 'overworld';
+    this.tx = 6;
+    this.ty = 17;
     this.px = this.tx * TILE_SIZE;
     this.py = this.ty * TILE_SIZE;
     this.dir = 'down';
@@ -2111,6 +2326,7 @@ class Player {
       accessory1Id: this.equipment.accessory1 ? this.equipment.accessory1.id : null,
       accessory2Id: this.equipment.accessory2 ? this.equipment.accessory2.id : null,
       playTimeSec: Math.floor(this.playTimeSec),
+      mapId: this.mapId,
       tx: this.tx,
       ty: this.ty,
       dir: this.dir
@@ -2163,11 +2379,16 @@ class Player {
       accessory1: acc1,
       accessory2: acc2
     };
+
     this.hp = Math.min(this.maxHp, Math.max(1, data.hp ?? this.maxHp));
     this.mp = Math.min(this.maxMp, Math.max(0, data.mp ?? this.maxMp));
     this.playTimeSec = data.playTimeSec ?? 0;
-    this.tx = data.tx ?? 8;
-    this.ty = data.ty ?? 21;
+
+    // Migration propre des sauvegardes antérieures sans mapId (v1-v3)
+    const validMap = typeof data.mapId === 'string' && Boolean(MAPS[data.mapId]);
+    this.mapId = validMap ? data.mapId : 'overworld';
+    this.tx = validMap && typeof data.tx === 'number' ? data.tx : 6;
+    this.ty = validMap && typeof data.ty === 'number' ? data.ty : 17;
     this.px = this.tx * TILE_SIZE;
     this.py = this.ty * TILE_SIZE;
     this.dir = data.dir || 'down';
@@ -2176,93 +2397,238 @@ class Player {
 }
 
 // ============================================================================
-// 7. CARTE DU MONDE DE SOLARIA (Grille 16x16px, 36x28 tuiles)
+// 7. CARTES DE SOLARIA (Mappemonde extérieure + Intérieurs séparés par portes)
 // ============================================================================
 /**
- * Légende de la grille :
+ * Légende des tuiles :
  * '#' : Falaise (bloquant)
  * '.' : Les Clairières d'Ambre (herbe dorée/verte)
  * ',' : Clairières fleuries
  * 'p' : Chemin de pierre
  * 'w' : Le Gué des Aurores (eau nacrée infranchissable)
- * 'b' : Pont de pierre du Gué des Aurores
- * 'f' : La Sylve des Murmures (sol forestier, combats aléatoires)
+ * 'b' : Pont du Gué des Aurores (franchissable)
+ * 'f' : La Sylve des Murmures (combats aléatoires)
  * 'T' : Arbre murmurant (bloquant)
- * 'c' : Dalles du Cloître du Zénith (zone sûre)
- * 'C' : Mur du Cloître (bloquant)
- * 'a' : Arche du Cloître (passage)
- * 's' : Dalles du Sanctuaire du Crépuscule
- * 'S' : Mur du Sanctuaire (bloquant)
+ * 'r'/'h'/'d' : Façade du Refuge d'Ambre (toit, mur, porte)
+ * 'k'/'C'/'D' : Façade extérieure / murs du Cloître du Zénith (toit, mur, porte)
+ * 'm'/'S'/'E' : Façade extérieure / murs du Sanctuaire du Crépuscule (toit, mur, portail)
+ * 'c'/'a' : Dalles & arches intérieures du Cloître
+ * 'u'/'W'/'B'/'J' : Parquet, mur bois, lit, table avec chronique (intérieur Refuge)
+ * 's'/'e' : Dalles sûres & ailes ombragées (combats Sentinelle) du Sanctuaire intérieur
+ * 'M' : Tapis / seuil de sortie vers la carte du monde
  * 'L' : Stèle d'orientation (interaction)
  */
-const WORLD_LAYOUT = [
-  '####################wSSSSSSSSSSSSSS#',
-  '#,,,,....pp..,,,,,,wwSssssssssssssS#',
-  '#...,,,..pp....,,,,wwSssSssssssSssS#',
-  '#..,.....pp..,,,,..wwSssssssssssssS#',
-  '#.....,,,pppppp....wwSssSssssssSssS#',
-  '#..,,,,......pp....wwSssssssssssssS#',
-  '#.....,,,....pp....wwSsssSssssSsssS#',
-  '#..,,,.......pp....wwSssssssssssssS#',
-  '#.....,,,,,..pp...wwwSssSSssssSSssS#',
-  '#..,,,,,.....pp..wwwwSsssssSSsssssS#',
-  '#.....,,,....pp..wwwwwwwwbbwwwwwwww#',
-  '#..,,,.......pp..wwwwwwwwbbwwwwwwww#',
-  '#.....,,,,...ppppppppp...pp..TTTTTT#',
-  '#..,,,,,.........pp......pp.TTffffT#',
-  '#.....,,,,,..L...pp..TT..pp.TfffffT#',
-  '#..,,,,,.........pp..TffffpppfffffT#',
-  '#....CCCCCCCCaCCCCC..TffffffffffffT#',
-  '#....CccccccccccccC..TTfffffTTffffT#',
-  '#....CccccccccccccC...TfffffffffffT#',
-  '#....CccccccccccccC..TTffffTTTffffT#',
-  '#..,.CccccccccccccppppfffffTffffffT#',
-  '#....CccccccccccccppppfffffTffffffT#',
-  '#....CccccccccccccC..TffffffffffffT#',
-  '#....CccccccccccccC..TTffffTTfffffT#',
-  '#....CCCCCCCCCCCCCC...TffffffTffffT#',
-  '#..,,,,........,,,....TTfffffffffTT#',
-  '#....,,,,,..,,,,,......TTTTTTTTTTTT#',
-  '####################################'
-];
+const MAPS = {
+  overworld: {
+    id: 'overworld',
+    name: 'Mappemonde de Solaria',
+    theme: 'sylve',
+    isInterior: false,
+    layout: [
+      '####################ww##############',
+      '#,,,,.......T,,,,,,.ww.,,.....,,,,.#',
+      '#...,,,..T.....T,,,,ww.....TT,,,,..#',
+      '#..,..T.....T..,...Tww...T,,,,...T.#',
+      '#...rrrrr.......,,,.ww..T..mmmmm...#',
+      '#...hhhhh..ppppp....ww..T.mmmmmmm..#',
+      '#...hhdhh..p........ww....SSSSSSS..#',
+      '#.....p....p...,,,..ww....SSSESSS..#',
+      '#..,,,pppppp........ww.......p.....#',
+      '#..........p.......Tww.......p..T..#',
+      '#..,,,,,...p......,,ww.....,,p,,...#',
+      '#..........pppppppppbbpppppppp.....#',
+      '#..,,,,....p.......pbbp.p..........#',
+      '#..........p..L.T...ww..ppffffT..T.#',
+      '#..kkkkkkk.p...TT...ww..p.ffffffffT#',
+      '#..CCCCCCC.p........ww..TffffTTfffT#',
+      '#..CCCDCCC.p........ww..TfffffffffT#',
+      '#.....pppppp........ww..TTfffTTfffT#',
+      '#..,,,p....,,,...T..ww...TffffffffT#',
+      '#.....p......,,,....ww...TffTTffffT#',
+      '#..,,,,...T.........ww....Tffffff..#',
+      '#....,,,,,....,,,...ww....TTffffTT.#',
+      '#..,,,,......,,,,...ww.....TTTTTTT.#',
+      '####################ww##############'
+    ],
+    doors: [
+      {
+        tx: 6,
+        ty: 16,
+        targetMap: 'cloister_interior',
+        targetTx: 7,
+        targetTy: 10,
+        targetDir: 'up',
+        loadLabel: 'Entrée : Le Cloître du Zénith'
+      },
+      {
+        tx: 6,
+        ty: 6,
+        targetMap: 'refuge_house',
+        targetTx: 6,
+        targetTy: 8,
+        targetDir: 'up',
+        loadLabel: 'Entrée : Refuge d\'Ambre'
+      },
+      {
+        tx: 29,
+        ty: 7,
+        targetMap: 'sanctuary_dungeon',
+        targetTx: 8,
+        targetTy: 15,
+        targetDir: 'up',
+        loadLabel: 'Entrée : Sanctuaire du Crépuscule'
+      }
+    ]
+  },
+
+  cloister_interior: {
+    id: 'cloister_interior',
+    name: 'Le Cloître du Zénith',
+    theme: 'cloister',
+    isInterior: true,
+    layout: [
+      'CCCCCCCCCCCCCCC',
+      'CcccaaaaaaacccC',
+      'CccCcccccccCccC',
+      'CcccccccccccccC',
+      'CcccccccccccccC',
+      'CccCcccccccCccC',
+      'CcccccccccccccC',
+      'CcccccccccccccC',
+      'CccCcccccccCccC',
+      'CcccccccccccccC',
+      'CcccccccccccccC',
+      'CCCCCCCMCCCCCCC',
+      'CCCCCCCCCCCCCCC'
+    ],
+    doors: [
+      {
+        tx: 7,
+        ty: 11,
+        targetMap: 'overworld',
+        targetTx: 6,
+        targetTy: 17,
+        targetDir: 'down',
+        loadLabel: 'Sortie vers Solaria...'
+      }
+    ]
+  },
+
+  refuge_house: {
+    id: 'refuge_house',
+    name: 'Refuge d\'Ambre',
+    theme: 'house',
+    isInterior: true,
+    layout: [
+      'WWWWWWWWWWWWW',
+      'WWWWWWWWWWWWW',
+      'WuBuuuJuuuuuW',
+      'WuuuuuuuuuuuW',
+      'WuuuuuuuuuuuW',
+      'WuuWWuuuWWuuW',
+      'WuuuuuuuuuuuW',
+      'WuuuuuuuuuuuW',
+      'WuuuuuuuuuuuW',
+      'WWWWWWMWWWWWW',
+      'WWWWWWWWWWWWW'
+    ],
+    doors: [
+      {
+        tx: 6,
+        ty: 9,
+        targetMap: 'overworld',
+        targetTx: 6,
+        targetTy: 7,
+        targetDir: 'down',
+        loadLabel: 'Sortie vers les Clairières...'
+      }
+    ]
+  },
+
+  sanctuary_dungeon: {
+    id: 'sanctuary_dungeon',
+    name: 'Le Sanctuaire du Crépuscule',
+    theme: 'sanctuary',
+    isInterior: true,
+    layout: [
+      'SSSSSSSSSSSSSSSSS',
+      'SsssssssssssssssS',
+      'SssSSsssssssSSssS',
+      'SsssssssssssssssS',
+      'SssSSsssssssSSssS',
+      'SeeessssssssseeeS',
+      'SeeeSSsssssSSeeeS',
+      'SeeeeesssssseeeeS',
+      'SeeeSSsssssSSeeeS',
+      'SeeeessssssseeeeS',
+      'SssSSSsssssSSSssS',
+      'SsssssssssssssssS',
+      'SssSSsssssssSSssS',
+      'SsssssssssssssssS',
+      'SssSSsssssssSSssS',
+      'SsssssssssssssssS',
+      'SSSSSSSSMSSSSSSSS',
+      'SSSSSSSSSSSSSSSSS'
+    ],
+    doors: [
+      {
+        tx: 8,
+        ty: 16,
+        targetMap: 'overworld',
+        targetTx: 29,
+        targetTy: 8,
+        targetDir: 'down',
+        loadLabel: 'Sortie vers le Parvis...'
+      }
+    ]
+  }
+};
 
 class WorldMap {
   constructor() {
-    this.cols = WORLD_LAYOUT[0].length;
-    this.rows = WORLD_LAYOUT.length;
-    this.grid = WORLD_LAYOUT.map((row) => row.split(''));
+    this.mapId = 'overworld';
+    this.currentMap = MAPS.overworld;
+    this.cols = this.currentMap.layout[0].length;
+    this.rows = this.currentMap.layout.length;
+    this.grid = this.currentMap.layout.map((row) => row.split(''));
+    this.doors = this.currentMap.doors;
 
-    // Objets interactifs sur la carte
+    // PNJ répartis dans les intérieurs dédiés
     this.npcs = [
       {
         id: 'vigile',
+        mapId: 'cloister_interior',
         name: 'Vigile d\'Aube',
         tx: 7,
-        ty: 18,
+        ty: 4,
         spritePrefix: 'npc_vigile'
       },
       {
         id: 'selenea',
+        mapId: 'sanctuary_dungeon',
         name: 'Sélénéa, Soupir d\'Éclipse',
-        tx: 28,
-        ty: 4,
+        tx: 8,
+        ty: 3,
         spritePrefix: 'npc_selenea'
       }
     ];
 
+    // 5 coffres persistants répartis sur la mappemonde et dans les intérieurs
     this.chests = [
       {
         id: 'cloister_ether',
-        tx: 5,
-        ty: 22,
+        mapId: 'cloister_interior',
+        tx: 2,
+        ty: 4,
         itemId: 'larme',
         qty: 1,
         opened: false
       },
       {
         id: 'sylve_fiole',
-        tx: 32,
-        ty: 23,
+        mapId: 'overworld',
+        tx: 33,
+        ty: 20,
         itemId: 'fiole',
         qty: 1,
         weaponId: 'epee_aurore',
@@ -2270,8 +2636,9 @@ class WorldMap {
       },
       {
         id: 'clairiere_mantelet',
-        tx: 6,
-        ty: 4,
+        mapId: 'refuge_house',
+        tx: 10,
+        ty: 2,
         itemId: 'elixir',
         qty: 1,
         armorId: 'mantelet_nacre',
@@ -2279,23 +2646,41 @@ class WorldMap {
       },
       {
         id: 'clairiere_collier',
-        tx: 14,
-        ty: 2,
+        mapId: 'overworld',
+        tx: 15,
+        ty: 3,
         accessoryId: 'collier_zenith',
         opened: false
       },
       {
         id: 'sanctuaire_bague',
-        tx: 24,
-        ty: 7,
+        mapId: 'sanctuary_dungeon',
+        tx: 2,
+        ty: 5,
         accessoryId: 'bague_nacre',
         opened: false
       }
     ];
 
-    // Particules poétiques flottantes
     this.motes = [];
-    for (let i = 0; i < 36; i++) {
+    this.rebuildMotes();
+  }
+
+  setMap(mapId) {
+    const def = MAPS[mapId] || MAPS.overworld;
+    this.mapId = def.id;
+    this.currentMap = def;
+    this.cols = def.layout[0].length;
+    this.rows = def.layout.length;
+    this.grid = def.layout.map((row) => row.split(''));
+    this.doors = def.doors;
+    this.rebuildMotes();
+  }
+
+  rebuildMotes() {
+    const count = this.currentMap.isInterior ? 16 : 36;
+    this.motes = [];
+    for (let i = 0; i < count; i++) {
       this.motes.push({
         x: Math.random() * this.cols * TILE_SIZE,
         y: Math.random() * this.rows * TILE_SIZE,
@@ -2311,73 +2696,118 @@ class WorldMap {
   }
 
   isSolidTile(ch) {
-    return ch === '#' || ch === 'w' || ch === 'T' || ch === 'C' || ch === 'S' || ch === 'L';
+    return (
+      ch === '#' || ch === 'w' || ch === 'T' || ch === 'C' || ch === 'S'
+      || ch === 'L' || ch === 'r' || ch === 'h' || ch === 'k' || ch === 'm'
+      || ch === 'W' || ch === 'B' || ch === 'J'
+    );
+  }
+
+  getDoorAt(tx, ty) {
+    return this.doors.find((d) => d.tx === tx && d.ty === ty) || null;
   }
 
   getEntityAt(tx, ty, state) {
     for (const npc of this.npcs) {
+      if (npc.mapId !== this.mapId) continue;
       if (npc.id === 'selenea' && state.bossDefeated) continue;
       if (npc.tx === tx && npc.ty === ty) return { type: 'npc', data: npc };
     }
     for (const chest of this.chests) {
+      if (chest.mapId !== this.mapId) continue;
       if (chest.tx === tx && chest.ty === ty) return { type: 'chest', data: chest };
     }
-    if (this.getTile(tx, ty) === 'L') {
-      return { type: 'stele' };
-    }
-    if (state.bossDefeated && tx === 28 && ty === 4) {
+    const ch = this.getTile(tx, ty);
+    if (ch === 'L') return { type: 'stele' };
+    if (ch === 'B') return { type: 'bed' };
+    if (ch === 'J') return { type: 'journal' };
+    if (this.mapId === 'sanctuary_dungeon' && state.bossDefeated && tx === 8 && ty === 3) {
       return { type: 'echo_crystal' };
     }
+    const door = this.getDoorAt(tx, ty);
+    if (door) return { type: 'door', data: door };
     return null;
   }
 
   isWalkable(tx, ty, state) {
     const tile = this.getTile(tx, ty);
     if (this.isSolidTile(tile)) return false;
-    if (this.getEntityAt(tx, ty, state)) return false;
+    const ent = this.getEntityAt(tx, ty, state);
+    if (ent && ent.type !== 'door') return false;
     return true;
   }
 
   getZoneName(tx, ty) {
+    if (this.mapId !== 'overworld') {
+      return this.currentMap.name;
+    }
     const ch = this.getTile(tx, ty);
-    if (ch === 'c' || ch === 'a') return 'Le Cloître du Zénith';
-    if (ch === 'b' || (tx >= 23 && tx <= 28 && ty >= 9 && ty <= 12)) return 'Le Gué des Aurores';
-    if (ch === 's') return 'Le Sanctuaire du Crépuscule';
-    if (ch === 'f' || (tx >= 20 && ty >= 13)) return 'La Sylve des Murmures';
+    if (ch === 'b' || (tx >= 19 && tx <= 22 && ty >= 10 && ty <= 13)) return 'Le Gué des Aurores';
+    if (tx >= 22 && ty <= 10) return 'Parvis du Sanctuaire';
+    if (ch === 'f' || (tx >= 22 && ty >= 12)) return 'La Sylve des Murmures';
+    if (tx <= 11 && ty >= 13 && ty <= 19) return 'Abords du Cloître';
     return 'Les Clairières d\'Ambre';
   }
 
   isEncounterTile(tx, ty) {
-    return this.getTile(tx, ty) === 'f';
+    const ch = this.getTile(tx, ty);
+    if (this.mapId === 'overworld') return ch === 'f';
+    if (this.mapId === 'sanctuary_dungeon') return ch === 'e';
+    return false;
   }
 
   draw(ctx, camX, camY, timeSec, state) {
+    if (this.currentMap.isInterior) {
+      ctx.fillStyle = '#070a1c';
+      ctx.fillRect(0, 0, NATIVE_WIDTH, NATIVE_HEIGHT);
+    }
+
     const startCol = Math.max(0, Math.floor(camX / TILE_SIZE));
     const endCol = Math.min(this.cols - 1, Math.ceil((camX + NATIVE_WIDTH) / TILE_SIZE));
     const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
-    const endRow = Math.min(this.rows - 1, Math.ceil((camY + NATIVE_HEIGHT) / TILE_SIZE));
+    const endRow = Math.min(this.rows - 1, Math.ceil((camY + NATIVE_HEIGHT) / TILE_SIZE) + 1);
 
     const waterFrame = Math.floor(timeSec * 2) % 2;
+    const treePositions = [];
 
+    // Passe 1 : sols, murs, façades de bâtiments et portes
     for (let ty = startRow; ty <= endRow; ty++) {
       for (let tx = startCol; tx <= endCol; tx++) {
         const ch = this.grid[ty][tx];
         const dx = tx * TILE_SIZE - camX;
         const dy = ty * TILE_SIZE - camY;
+
+        if (ch === 'T') {
+          const isForestAdj = (tx >= 22 && ty >= 12);
+          SpriteBank.draw(ctx, isForestAdj ? 'forest_floor' : 'grass_amber', dx, dy);
+          treePositions.push([dx, dy]);
+          continue;
+        }
+        if (ch === 'b') {
+          SpriteBank.draw(ctx, waterFrame === 0 ? 'water_0' : 'water_1', dx, dy);
+          continue;
+        }
+
         let key = 'grass_amber';
         if (ch === ',') key = 'grass_flower';
         else if (ch === 'p') key = 'path_stone';
         else if (ch === 'w') key = waterFrame === 0 ? 'water_0' : 'water_1';
-        else if (ch === 'b') key = 'bridge';
         else if (ch === 'f') key = 'forest_floor';
-        else if (ch === 'T') {
-          SpriteBank.draw(ctx, 'forest_floor', dx, dy);
-          key = 'tree_whisper';
-        }
+        else if (ch === 'r') key = 'house_roof';
+        else if (ch === 'h') key = 'house_wall';
+        else if (ch === 'd' || ch === 'D') key = 'door_closed';
+        else if (ch === 'k') key = 'cloister_roof';
+        else if (ch === 'm') key = 'temple_roof';
+        else if (ch === 'E') key = 'sanctuary_door';
+        else if (ch === 'M') key = 'door_mat';
+        else if (ch === 'u') key = 'wood_floor';
+        else if (ch === 'W') key = 'wood_wall';
+        else if (ch === 'B') key = 'bed';
+        else if (ch === 'J') key = 'table';
         else if (ch === 'c') key = 'cloister_floor';
         else if (ch === 'C') key = 'cloister_wall';
         else if (ch === 'a') key = 'cloister_arch';
-        else if (ch === 's') key = 'sanctuary_floor';
+        else if (ch === 's' || ch === 'e') key = 'sanctuary_floor';
         else if (ch === 'S') key = 'sanctuary_wall';
         else if (ch === '#') key = 'cliff';
         else if (ch === 'L') {
@@ -2388,27 +2818,60 @@ class WorldMap {
       }
     }
 
-    // Coffres
+    // Pont du Gué des Aurores (bridge_h 48x32 centré sur le fleuve cols 20..21, lignes 11..12)
+    if (this.mapId === 'overworld') {
+      const bx = 20 * TILE_SIZE - 8 - camX;
+      const by = 11 * TILE_SIZE - camY;
+      if (ASSETS.useExternalSheet && ASSETS.loaded) {
+        SpriteBank.draw(ctx, 'bridge_h', bx, by, 48, 32);
+      } else {
+        for (const ty of [11, 12]) {
+          for (const tx of [20, 21]) {
+            SpriteBank.draw(ctx, 'bridge', tx * TILE_SIZE - camX, ty * TILE_SIZE - camY);
+          }
+        }
+      }
+    }
+
+    // Passe 2 : arbres murmurants 24x24 (ou 16x16 en repli)
+    const useLargeTrees = ASSETS.useExternalSheet && ASSETS.loaded;
+    for (const [dx, dy] of treePositions) {
+      if (useLargeTrees) {
+        SpriteBank.draw(ctx, 'tree_whisper', dx - 4, dy - 8, 24, 24);
+      } else {
+        SpriteBank.draw(ctx, 'tree_whisper', dx, dy, 16, 16);
+      }
+    }
+
+    // Coffres de la carte active
     for (const chest of this.chests) {
+      if (chest.mapId !== this.mapId) continue;
       const dx = chest.tx * TILE_SIZE - camX;
       const dy = chest.ty * TILE_SIZE - camY;
       SpriteBank.draw(ctx, chest.opened ? 'chest_open' : 'chest_closed', dx, dy);
     }
 
-    // Cristal d'écho après victoire sur Sélénéa
-    if (state.bossDefeated) {
-      const dx = 28 * TILE_SIZE - camX;
-      const dy = 4 * TILE_SIZE - camY + Math.round(Math.sin(timeSec * 3) * 1);
+    // Cristal d'écho après victoire sur Sélénéa dans son sanctuaire
+    if (this.mapId === 'sanctuary_dungeon' && state.bossDefeated) {
+      const dx = 8 * TILE_SIZE - camX;
+      const dy = 3 * TILE_SIZE - camY + Math.round(Math.sin(timeSec * 3) * 1);
       SpriteBank.draw(ctx, 'echo_crystal', dx, dy);
     }
 
-    // PNJ
+    // PNJ de la carte active (20x24 ancrés en bas de tuile avec spritesheet)
     const npcFrame = Math.floor(timeSec * 1.8) % 2;
+    const useLargeChars = ASSETS.useExternalSheet && ASSETS.loaded;
     for (const npc of this.npcs) {
+      if (npc.mapId !== this.mapId) continue;
       if (npc.id === 'selenea' && state.bossDefeated) continue;
       const dx = npc.tx * TILE_SIZE - camX;
       const dy = npc.ty * TILE_SIZE - camY;
-      SpriteBank.draw(ctx, `${npc.spritePrefix}_${npcFrame}`, dx, dy);
+      const sprKey = `${npc.spritePrefix}_down_${npcFrame}`;
+      if (useLargeChars) {
+        SpriteBank.draw(ctx, sprKey, dx - 2, dy - 8, 20, 24);
+      } else {
+        SpriteBank.draw(ctx, sprKey, dx, dy, 16, 16);
+      }
     }
   }
 
@@ -2425,8 +2888,8 @@ class WorldMap {
       ctx.fillRect(mx, my, 1, 1);
     }
 
-    // Voile crépusculaire avant victoire, ou clarté dorée d'aube après victoire
-    const inSanctuary = this.getTile(player.tx, player.ty) === 's';
+    // Voile crépusculaire dans le donjon du Sanctuaire avant victoire, ou clarté d'aube après victoire
+    const inSanctuary = this.mapId === 'sanctuary_dungeon';
     if (state.bossDefeated) {
       const grad = ctx.createLinearGradient(0, 0, NATIVE_WIDTH, NATIVE_HEIGHT);
       grad.addColorStop(0, 'rgba(255, 232, 165, 0.14)');
@@ -2534,6 +2997,7 @@ class BattleSystem {
     this.enemyTurnCount = 0;
 
     this.heroPose = 'idle';
+    this.enemyPose = 'idle';
     this.heroOffsetX = 0;
     this.enemyOffsetX = 0;
     this.enemyFlash = 0;
@@ -2558,6 +3022,7 @@ class BattleSystem {
     this.shieldTurns = 0;
     this.enemyTurnCount = 0;
     this.heroPose = 'idle';
+    this.enemyPose = 'idle';
     this.heroOffsetX = 0;
     this.enemyOffsetX = 0;
     this.enemyFlash = 0;
@@ -2575,6 +3040,22 @@ class BattleSystem {
 
   addFloating(text, x, y, color = '#ffffff') {
     this.floatingNums.push({ text, x, y, color, timer: 0.9 });
+  }
+
+  getEnemySpriteKey(timeSec) {
+    const id = this.enemy.id;
+    const pose = this.enemyPose || 'idle';
+    if (id === 'selenea') {
+      if (pose === 'idle') {
+        return Math.floor(timeSec * 2.2) % 2 === 0 ? 'enemy_selenea_idle_0' : 'enemy_selenea_idle_1';
+      }
+      return `enemy_selenea_${pose}`;
+    }
+    if (id === 'luciole' && pose === 'ko') {
+      return 'enemy_luciole_hurt';
+    }
+    const candidate = `enemy_${id}_${pose}`;
+    return (ASSETS.map[candidate] || ASSETS.sprites[candidate]) ? candidate : this.enemy.sprite;
   }
 
   getSubmenuEntries() {
@@ -2697,7 +3178,8 @@ class BattleSystem {
     if (this.phase === 'player_anim' || this.phase === 'enemy_anim') {
       this.timer -= dt;
       if (this.timer <= 0) {
-        this.heroPose = 'idle';
+        this.heroPose = this.player.hp <= 0 ? 'ko' : 'idle';
+        this.enemyPose = this.enemy.hp <= 0 ? (this.enemy.id === 'luciole' ? 'hurt' : 'ko') : 'idle';
         this.heroOffsetX = 0;
         this.enemyOffsetX = 0;
         if (this.nextAction) {
@@ -2729,6 +3211,7 @@ class BattleSystem {
 
     this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
     this.heroPose = 'attack';
+    this.enemyPose = this.enemy.hp <= 0 ? (this.enemy.id === 'luciole' ? 'hurt' : 'ko') : 'hurt';
     this.heroOffsetX = -16;
     this.enemyFlash = 0.35;
     this.effect = { type: 'slash', timer: 0.35, duration: 0.35 };
@@ -2754,6 +3237,7 @@ class BattleSystem {
     if (spell.id === 'eclat') {
       const dmg = Math.max(12, Math.round(this.player.totalMag * 1.68 + Math.random() * 5));
       this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
+      this.enemyPose = this.enemy.hp <= 0 ? (this.enemy.id === 'luciole' ? 'hurt' : 'ko') : 'hurt';
       this.enemyFlash = 0.4;
       this.effect = { type: 'solar', timer: 0.45, duration: 0.45 };
       this.audio.playSpellLight();
@@ -2815,6 +3299,7 @@ class BattleSystem {
 
   executeEnemyTurn() {
     this.enemyTurnCount += 1;
+    this.enemyPose = 'attack';
     this.enemyOffsetX = 14;
     this.phase = 'enemy_anim';
     this.timer = 0.85;
@@ -2842,7 +3327,7 @@ class BattleSystem {
 
     const dmg = Math.max(2, rawDmg);
     this.player.hp = Math.max(0, this.player.hp - dmg);
-    this.heroPose = 'hurt';
+    this.heroPose = this.player.hp <= 0 ? 'ko' : 'hurt';
     this.heroFlash = 0.35;
     this.addFloating(`${dmg}`, 248, 102, '#ff9c9c');
     this.setLog(`${msg} -${dmg} PV.`);
@@ -2850,6 +3335,7 @@ class BattleSystem {
     this.nextAction = () => {
       if (this.player.hp <= 0) {
         this.phase = 'defeat';
+        this.heroPose = 'ko';
         this.timer = 0.4;
         this.audio.playDefeat();
         this.setLog('Tes forces cèdent... Appuie sur A.');
@@ -2862,6 +3348,7 @@ class BattleSystem {
 
   handleVictory() {
     this.phase = 'victory';
+    this.enemyPose = this.enemy.id === 'luciole' ? 'hurt' : 'ko';
     this.timer = 0.45;
     this.audio.playVictory();
     const leveled = this.player.gainXp(this.enemy.xp);
@@ -2917,39 +3404,50 @@ class BattleSystem {
     ctx.fillStyle = this.sceneTheme === 'sanctuary' ? '#3d4172' : '#4a6b48';
     ctx.fillRect(0, 118, NATIVE_WIDTH, 2);
 
-    // 2. Ennemi à gauche (disparaît si vaincu)
-    if (this.phase !== 'victory') {
-      const r = ASSETS.map[this.enemy.sprite];
-      const ew = r ? r.w : 32;
-      const eh = r ? r.h : 32;
-      const ex = Math.round(72 - ew / 2 + this.enemyOffsetX);
-      const ey = Math.round(136 - eh + (this.enemy.isBoss ? Math.sin(timeSec * 2.5) * 2 : 0));
+    const useExt = ASSETS.useExternalSheet && ASSETS.loaded;
+
+    // 2. Ennemi à gauche (disparaît si luciole vaincue, reste KO pour sentinelle/sélénéa)
+    const showDefeatedSprite = this.phase === 'victory' && (this.enemy.id === 'sentinelle' || this.enemy.id === 'selenea');
+    if (this.phase !== 'victory' || showDefeatedSprite) {
+      const sprKey = this.getEnemySpriteKey(timeSec);
+      const r = useExt ? ASSETS.map[sprKey] : ASSETS.sprites[sprKey];
+      const ew = r ? (r.w ?? r.width ?? 40) : 40;
+      const eh = r ? (r.h ?? r.height ?? 40) : 40;
+      const ex = Math.round(74 - ew / 2 + this.enemyOffsetX);
+      const floatOff = (this.enemy.isBoss && this.phase !== 'victory') ? Math.sin(timeSec * 2.5) * 2 : 0;
+      const ey = Math.round(140 - eh + floatOff);
 
       const blink = this.enemyFlash > 0 && Math.floor(this.enemyFlash * 24) % 2 === 0;
       if (!blink) {
-        SpriteBank.draw(ctx, this.enemy.sprite, ex, ey, ew, eh);
+        SpriteBank.draw(ctx, sprKey, ex, ey, ew, eh);
       }
 
-      // Nom & jauge de PV ennemie discrète au-dessus du sprite
-      const nameW = PixelFont.measure(this.enemy.name);
-      const nameX = Math.max(8, Math.round(72 - nameW / 2));
-      const barW = Math.max(48, Math.min(92, Math.round(nameW * 0.55)));
-      PixelFont.drawText(ctx, this.enemy.name, nameX, Math.max(38, ey - 17), '#f5e2a8');
-      UI.drawBar(ctx, 72 - Math.round(barW / 2), Math.max(48, ey - 6), barW, 3, this.enemy.hp / this.enemy.maxHp, '#e86868');
+      if (this.phase !== 'victory') {
+        // Nom & jauge de PV ennemie discrète au-dessus du sprite
+        const nameW = PixelFont.measure(this.enemy.name);
+        const nameX = Math.max(8, Math.round(74 - nameW / 2));
+        const barW = Math.max(48, Math.min(92, Math.round(nameW * 0.55)));
+        PixelFont.drawText(ctx, this.enemy.name, nameX, Math.max(38, ey - 17), '#f5e2a8');
+        UI.drawBar(ctx, 74 - Math.round(barW / 2), Math.max(48, ey - 6), barW, 3, this.enemy.hp / this.enemy.maxHp, '#e86868');
+      }
     }
 
     // 3. Pèlerin de Solaria à droite
     const heroBlink = this.heroFlash > 0 && Math.floor(this.heroFlash * 24) % 2 === 0;
+    const hw = useExt ? 48 : 28;
+    const hh = useExt ? 48 : 28;
+    const hx = (useExt ? 224 : 236) + this.heroOffsetX;
+    const hy = useExt ? 92 : 110;
     if (!heroBlink) {
       const spriteKey = `battle_hero_${this.heroPose}`;
-      SpriteBank.draw(ctx, spriteKey, 236 + this.heroOffsetX, 110, 28, 28);
+      SpriteBank.draw(ctx, spriteKey, hx, hy, hw, hh);
     }
 
     // Aura du Manteau d'Aurore si actif
-    if (this.shieldTurns > 0) {
+    if (this.shieldTurns > 0 && this.phase !== 'defeat') {
       ctx.strokeStyle = `rgba(155, 232, 255, ${(0.45 + 0.25 * Math.sin(timeSec * 6)).toFixed(2)})`;
       ctx.lineWidth = 1;
-      ctx.strokeRect(234 + this.heroOffsetX, 108, 32, 32);
+      ctx.strokeRect(hx - 2, hy - 2, hw + 4, hh + 4);
     }
 
     // 4. Effets visuels d'attaque / sortilèges
@@ -3132,7 +3630,6 @@ class Game {
       progress: 0,
       onDone: null
     };
-    this.lastZoneLoadAt = -10;
 
     // Prologue & dialogues
     this.dialogueQueue = [];
@@ -3283,7 +3780,7 @@ class Game {
   saveGame() {
     try {
       const payload = {
-        version: 3,
+        version: 4,
         player: this.player.toJSON(),
         state: { ...this.state },
         chests: this.world.chests.map((c) => ({ id: c.id, opened: c.opened })),
@@ -3301,11 +3798,20 @@ class Game {
     const data = this.peekSave();
     if (!data) return false;
     this.player.fromJSON(data.player);
+    this.world.setMap(this.player.mapId);
     this.state = {
       vigileMet: Boolean(data.state?.vigileMet),
       bossDefeated: Boolean(data.state?.bossDefeated),
       battlesWon: data.state?.battlesWon ?? 0
     };
+    if (!this.world.isWalkable(this.player.tx, this.player.ty, this.state) && !this.world.getDoorAt(this.player.tx, this.player.ty)) {
+      this.world.setMap('overworld');
+      this.player.mapId = 'overworld';
+      this.player.tx = 6;
+      this.player.ty = 17;
+      this.player.px = this.player.tx * TILE_SIZE;
+      this.player.py = this.player.ty * TILE_SIZE;
+    }
     if (Array.isArray(data.chests)) {
       for (const saved of data.chests) {
         const chest = this.world.chests.find((c) => c.id === saved.id);
@@ -3320,6 +3826,7 @@ class Game {
 
   startNewQuest() {
     this.player.reset();
+    this.world.setMap(this.player.mapId);
     this.state = {
       vigileMet: false,
       bossDefeated: false,
@@ -3366,20 +3873,28 @@ class Game {
     this.mode = 'pause';
   }
 
-  snapCamera() {
+  getCameraTarget() {
+    const worldW = this.world.cols * TILE_SIZE;
+    const worldH = this.world.rows * TILE_SIZE;
     const targetX = this.player.px + TILE_SIZE / 2 - NATIVE_WIDTH / 2;
     const targetY = this.player.py + TILE_SIZE / 2 - NATIVE_HEIGHT / 2;
-    this.camX = Math.max(0, Math.min(this.world.cols * TILE_SIZE - NATIVE_WIDTH, targetX));
-    this.camY = Math.max(0, Math.min(this.world.rows * TILE_SIZE - NATIVE_HEIGHT, targetY));
+    const cx = worldW <= NATIVE_WIDTH
+      ? Math.round((worldW - NATIVE_WIDTH) / 2)
+      : Math.max(0, Math.min(worldW - NATIVE_WIDTH, targetX));
+    const cy = worldH <= NATIVE_HEIGHT
+      ? Math.round((worldH - NATIVE_HEIGHT) / 2)
+      : Math.max(0, Math.min(worldH - NATIVE_HEIGHT, targetY));
+    return { cx, cy };
+  }
+
+  snapCamera() {
+    const { cx, cy } = this.getCameraTarget();
+    this.camX = cx;
+    this.camY = cy;
   }
 
   updateCamera(dt) {
-    const targetX = this.player.px + TILE_SIZE / 2 - NATIVE_WIDTH / 2;
-    const targetY = this.player.py + TILE_SIZE / 2 - NATIVE_HEIGHT / 2;
-    const maxX = this.world.cols * TILE_SIZE - NATIVE_WIDTH;
-    const maxY = this.world.rows * TILE_SIZE - NATIVE_HEIGHT;
-    const cx = Math.max(0, Math.min(maxX, targetX));
-    const cy = Math.max(0, Math.min(maxY, targetY));
+    const { cx, cy } = this.getCameraTarget();
     const factor = Math.min(1, dt * 12);
     this.camX += (cx - this.camX) * factor;
     this.camY += (cy - this.camY) * factor;
@@ -3425,15 +3940,8 @@ class Game {
         if (this.transitionTimer <= 0) {
           const enc = this.pendingEncounter;
           this.pendingEncounter = null;
-          this.startLoading({
-            label: 'Préparation du combat...',
-            tip: 'Utilisez SELECT en combat pour analyser l\'ennemi.',
-            duration: 0.45,
-            onDone: () => {
-              this.mode = 'battle';
-              this.battle.start(enc.enemyId, enc.theme);
-            }
-          });
+          this.mode = 'battle';
+          this.battle.start(enc.enemyId, enc.theme);
         }
         break;
       case 'battle':
@@ -3578,6 +4086,7 @@ class Game {
         this.player.moveToY = nty * TILE_SIZE;
         this.player.moveProgress = 0;
         this.player.walkFrame = 1 - this.player.walkFrame;
+        this.player.stepCounter = (this.player.stepCounter + 1) % 4;
         this.audio.playStep(this.world.isEncounterTile(ntx, nty));
       }
     }
@@ -3585,34 +4094,58 @@ class Game {
   }
 
   onStepCompleted() {
+    const door = this.world.getDoorAt(this.player.tx, this.player.ty);
+    if (door) {
+      this.enterDoor(door);
+      return;
+    }
+
     const zone = this.world.getZoneName(this.player.tx, this.player.ty);
     if (zone !== this.currentZone) {
       this.currentZone = zone;
       this.zoneBannerTimer = 2.6;
       this.saveGame();
-      if (this.elapsed - this.lastZoneLoadAt >= 4.0) {
-        this.lastZoneLoadAt = this.elapsed;
-        this.startLoading({
-          label: `Traversée : ${zone}`,
-          duration: 0.46,
-          onDone: () => {
-            this.mode = 'explore';
-          }
-        });
-        return;
-      }
     }
 
     if (this.world.isEncounterTile(this.player.tx, this.player.ty)) {
       this.stepsInForest += 1;
       if (this.stepsInForest >= 4 && Math.random() < 0.16) {
         this.stepsInForest = 0;
-        const enemyId = Math.random() < 0.6 ? 'luciole' : 'sentinelle';
-        this.startBattleTransition(enemyId, 'sylve');
+        const inSanctuary = this.world.mapId === 'sanctuary_dungeon';
+        const enemyId = inSanctuary
+          ? 'sentinelle'
+          : (Math.random() < 0.6 ? 'luciole' : 'sentinelle');
+        const theme = inSanctuary ? 'sanctuary' : 'sylve';
+        this.startBattleTransition(enemyId, theme);
       }
     } else {
       this.stepsInForest = 0;
     }
+  }
+
+  enterDoor(door) {
+    if (!door) return;
+    this.audio.playDawnChime();
+    this.player.moving = false;
+    this.stepsInForest = 0;
+    this.startLoading({
+      label: door.loadLabel || 'Chargement...',
+      duration: 0.55,
+      onDone: () => {
+        this.world.setMap(door.targetMap);
+        this.player.mapId = this.world.mapId;
+        this.player.tx = door.targetTx;
+        this.player.ty = door.targetTy;
+        this.player.px = this.player.tx * TILE_SIZE;
+        this.player.py = this.player.ty * TILE_SIZE;
+        this.player.dir = door.targetDir || 'down';
+        this.currentZone = this.world.getZoneName(this.player.tx, this.player.ty);
+        this.zoneBannerTimer = 2.4;
+        this.snapCamera();
+        this.saveGame();
+        this.mode = 'explore';
+      }
+    });
   }
 
   tryInteract() {
@@ -3625,6 +4158,11 @@ class Game {
     const [dx, dy] = offsets[this.player.dir] || [0, 1];
     const target = this.world.getEntityAt(this.player.tx + dx, this.player.ty + dy, this.state);
     if (!target) return;
+
+    if (target.type === 'door') {
+      this.enterDoor(target.data);
+      return;
+    }
 
     if (target.type === 'npc' && target.data.id === 'vigile') {
       this.player.fullRestore();
@@ -3700,10 +4238,30 @@ class Game {
       return;
     }
 
+    if (target.type === 'bed') {
+      this.player.fullRestore();
+      this.audio.playDawnChime();
+      this.openDialogue([
+        '[Tu te reposes un instant dans la tiédeur du Refuge. PV et PM restaurés.]'
+      ], () => {
+        this.saveGame();
+        this.mode = 'explore';
+      });
+      return;
+    }
+
+    if (target.type === 'journal') {
+      this.audio.playConfirm();
+      this.openDialogue([
+        '« Chronique du Refuge : le Gué des Aurores mène à l\'Est vers la Sylve des Murmures et le Sanctuaire du Crépuscule. »'
+      ]);
+      return;
+    }
+
     if (target.type === 'stele') {
       this.audio.playConfirm();
       this.openDialogue([
-        '« Vers l\'Est s\'étend la Sylve des Murmures. Au Nord-Est, franchis le Gué des Aurores vers le Sanctuaire du Crépuscule. »'
+        '« Au Nord se dresse le Refuge d\'Ambre. À l\'Est, franchis le Gué des Aurores vers le Sanctuaire du Crépuscule. »'
       ]);
       return;
     }
@@ -3743,12 +4301,14 @@ class Game {
       return;
     }
 
-    // Défaite : retour en lieu sûr au Cloître du Zénith sans perdre l'XP
-    this.player.tx = 8;
-    this.player.ty = 21;
+    // Défaite : retour en lieu sûr dans le Cloître du Zénith sans perdre l'XP
+    this.world.setMap('cloister_interior');
+    this.player.mapId = 'cloister_interior';
+    this.player.tx = 7;
+    this.player.ty = 8;
     this.player.px = this.player.tx * TILE_SIZE;
     this.player.py = this.player.ty * TILE_SIZE;
-    this.player.dir = 'down';
+    this.player.dir = 'up';
     this.player.fullRestore();
     this.currentZone = this.world.getZoneName(this.player.tx, this.player.ty);
     this.snapCamera();
@@ -4145,9 +4705,14 @@ class Game {
     }
 
     // Pèlerin qui marche pendant le faux chargement
-    const walkFrame = Math.floor(this.elapsed * 5) % 2;
+    const useExt = ASSETS.useExternalSheet && ASSETS.loaded;
+    const walkFrame = Math.floor(this.elapsed * (useExt ? 7 : 5)) % (useExt ? 4 : 2);
     const walkX = Math.round(52 + this.loadingState.progress * 200);
-    SpriteBank.draw(ctx, `hero_right_${walkFrame}`, walkX, 72, 16, 16);
+    if (useExt) {
+      SpriteBank.draw(ctx, `hero_right_${walkFrame}`, walkX, 64, 20, 24);
+    } else {
+      SpriteBank.draw(ctx, `hero_right_${walkFrame}`, walkX, 72, 16, 16);
+    }
 
     UI.drawWindow(ctx, 22, 92, 276, 62);
     PixelFont.drawCentered(ctx, this.loadingState.label, 160, 102, '#f5d88a');
@@ -4235,9 +4800,25 @@ class Game {
 
     this.world.draw(ctx, cx, cy, this.elapsed, this.state);
 
-    const pFrame = this.player.moving ? (Math.floor(this.player.moveProgress * 4) % 2) : 0;
+    const useExt = ASSETS.useExternalSheet && ASSETS.loaded;
+    let pFrame = 0;
+    if (this.player.moving) {
+      if (useExt) {
+        pFrame = (this.player.stepCounter % 2 === 0)
+          ? (this.player.moveProgress < 0.5 ? 1 : 0)
+          : (this.player.moveProgress < 0.5 ? 3 : 2);
+      } else {
+        pFrame = Math.floor(this.player.moveProgress * 4) % 2;
+      }
+    }
     const heroKey = `hero_${this.player.dir}_${pFrame}`;
-    SpriteBank.draw(ctx, heroKey, Math.round(this.player.px) - cx, Math.round(this.player.py) - cy, 16, 16);
+    const hx = Math.round(this.player.px) - cx;
+    const hy = Math.round(this.player.py) - cy;
+    if (useExt) {
+      SpriteBank.draw(ctx, heroKey, hx - 2, hy - 8, 20, 24);
+    } else {
+      SpriteBank.draw(ctx, heroKey, hx, hy, 16, 16);
+    }
 
     this.world.drawAtmosphere(ctx, cx, cy, this.elapsed, this.state, this.player);
 
@@ -4299,7 +4880,11 @@ class Game {
   renderPauseRoot(ctx) {
     // Fiche héros FF en haut à gauche
     UI.drawWindow(ctx, 6, 6, 204, 154);
-    SpriteBank.draw(ctx, 'battle_hero_idle', 14, 16, 28, 28);
+    if (ASSETS.useExternalSheet && ASSETS.loaded) {
+      SpriteBank.draw(ctx, 'hero_down_0', 18, 17, 20, 24);
+    } else {
+      SpriteBank.draw(ctx, 'battle_hero_idle', 14, 16, 28, 28);
+    }
     PixelFont.drawText(ctx, this.player.name, 48, 17, '#f5d88a');
     PixelFont.drawText(ctx, `Nv.${this.player.level}`, 172, 17, '#ffffff');
     PixelFont.drawText(ctx, `XP ${this.player.xp}/${this.player.nextXp}`, 48, 30, '#d8e4ff');
@@ -4346,13 +4931,15 @@ class Game {
 
     UI.drawWindow(ctx, 6, 36, 308, 126);
     const ids = ['fiole', 'larme', 'elixir'];
+    const iconKeys = { fiole: 'icon_fiole', larme: 'icon_larme', elixir: 'icon_sun' };
     for (let i = 0; i < ids.length; i++) {
       const item = DATA.items[ids[i]];
       const qty = this.player.inventory[ids[i]] || 0;
       const y = 50 + i * 28;
       const sel = i === this.pauseItemIndex;
       if (sel) PixelFont.drawText(ctx, '▸', 18, y, '#f5d88a');
-      PixelFont.drawText(ctx, item.name, 30, y, qty > 0 ? (sel ? '#f5d88a' : '#ffffff') : '#656c96');
+      SpriteBank.draw(ctx, iconKeys[ids[i]], 28, y - 4, 16, 16);
+      PixelFont.drawText(ctx, item.name, 48, y, qty > 0 ? (sel ? '#f5d88a' : '#ffffff') : '#656c96');
       PixelFont.drawText(ctx, `x${qty}`, 278, y, qty > 0 ? '#9be8ff' : '#656c96');
     }
 
@@ -4375,7 +4962,8 @@ class Game {
       const sel = i === this.pauseMagicIndex;
       const usableHere = sp.id === 'rosee' && this.player.mp >= sp.cost;
       if (sel) PixelFont.drawText(ctx, '▸', 18, y, '#f5d88a');
-      PixelFont.drawText(ctx, sp.name, 30, y, sel ? '#f5d88a' : (usableHere ? '#ffffff' : '#aeb9e6'));
+      SpriteBank.draw(ctx, 'icon_sun', 28, y - 4, 16, 16);
+      PixelFont.drawText(ctx, sp.name, 48, y, sel ? '#f5d88a' : (usableHere ? '#ffffff' : '#aeb9e6'));
       PixelFont.drawText(ctx, `${sp.cost} PM`, 262, y, this.player.mp >= sp.cost ? '#9be8ff' : '#656c96');
     }
 
@@ -4501,7 +5089,11 @@ class Game {
 
   renderPauseStatus(ctx) {
     UI.drawWindow(ctx, 6, 6, 308, 228);
-    SpriteBank.draw(ctx, 'battle_hero_idle', 18, 18, 28, 28);
+    if (ASSETS.useExternalSheet && ASSETS.loaded) {
+      SpriteBank.draw(ctx, 'hero_down_0', 22, 18, 20, 24);
+    } else {
+      SpriteBank.draw(ctx, 'battle_hero_idle', 18, 18, 28, 28);
+    }
     PixelFont.drawText(ctx, this.player.name, 54, 18, '#f5d88a');
     PixelFont.drawText(ctx, `Niveau ${this.player.level}`, 54, 32, '#ffffff');
     PixelFont.drawText(ctx, `Temps ${this.formatTime(this.player.playTimeSec)}`, 216, 18, '#9be8ff');
